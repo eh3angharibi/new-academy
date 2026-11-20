@@ -75,9 +75,47 @@ function isPrismaError(e: unknown): e is PrismaLikeError {
   );
 }
 
+/**
+ * Splits the column part of a Postgres index name («holding_id_short_name») into columns.
+ * Registered field labels are matched greedily (longest first); the rest becomes one column.
+ */
+function columnsFromIndexPart(part: string): string[] {
+  const words = part.split("_").filter(Boolean);
+  const cols: string[] = [];
+  let i = 0;
+  let pending: string[] = [];
+  while (i < words.length) {
+    let matched = 0;
+    for (let j = words.length; j > i; j -= 1) {
+      if (FIELD_LABELS.has(words.slice(i, j).join("_"))) {
+        matched = j - i;
+        break;
+      }
+    }
+    if (matched === 0 && words[i + 1] === "id") matched = 2; // foreign-key columns «x_id»
+    if (matched) {
+      if (pending.length) cols.push(pending.join("_"));
+      pending = [];
+      cols.push(words.slice(i, i + matched).join("_"));
+      i += matched;
+    } else {
+      pending.push(words[i]);
+      i += 1;
+    }
+  }
+  if (pending.length) cols.push(pending.join("_"));
+  return cols;
+}
+
 function uniqueFields(e: PrismaLikeError): string[] {
-  const cause = e.meta?.driverAdapterError?.cause;
+  const cause = e.meta?.driverAdapterError?.cause as
+    { constraint?: { fields?: string[]; index?: string }; table?: string } | undefined;
   if (cause?.constraint?.fields?.length) return cause.constraint.fields.map((f) => f.replace(/"/g, ""));
+  const index = cause?.constraint?.index;
+  if (index && cause?.table && index.startsWith(`${cause.table}_`)) {
+    const part = index.slice(cause.table.length + 1).replace(/_(key|pkey|idx)$/, "");
+    return part === "pkey" || index.endsWith("_pkey") ? [] : columnsFromIndexPart(part);
+  }
   const t = e.meta?.target;
   if (Array.isArray(t)) return t;
   if (typeof t === "string") return [t];
@@ -94,13 +132,16 @@ export function mapPrismaError(e: unknown): AppError | null {
   if (!isPrismaError(e)) return null;
   switch (e.code) {
     case "P2002": {
-      const fields = uniqueFields(e);
-      const labels = fields.map((f) => FIELD_LABELS.get(f) ?? f);
+      // Scope columns («holding_id») are context, not the duplicated value itself.
+      const all = uniqueFields(e);
+      const own = all.filter((f) => !f.endsWith("_id"));
+      const fields = own.length ? own : all;
+      const labels = fields.map((f) => FIELD_LABELS.get(f) ?? FIELD_LABELS.get(snakeToCamel(f)));
       const fieldErrors: FieldErrors = {};
       const msg =
-        labels.length > 0
+        labels.every(Boolean) && labels.length
           ? `مقدار «${labels.join("، ")}» تکراری است و قبلاً ثبت شده است`
-          : "این مورد قبلاً ثبت شده است";
+          : "این مورد تکراری است و قبلاً ثبت شده است";
       for (const f of fields) fieldErrors[snakeToCamel(f)] = "این مقدار تکراری است";
       return conflict(msg, fields.length ? fieldErrors : undefined);
     }

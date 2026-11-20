@@ -64,6 +64,20 @@ describe("error mapping", () => {
     expect(e?.fieldErrors).toEqual({ shortName: "این مقدار تکراری است" });
   });
 
+  it("derives unique columns from Prisma 7 constraint names", () => {
+    const e = mapPrismaError({
+      code: "P2002",
+      meta: {
+        driverAdapterError: {
+          cause: { constraint: { index: "companies_holding_id_short_name_key" }, table: "companies" },
+        },
+      },
+    });
+    expect(e?.status).toBe(409);
+    expect(e?.message).toContain("نام کوتاه");
+    expect(e?.fieldErrors).toEqual({ shortName: "این مقدار تکراری است" });
+  });
+
   it("maps FK violations to a Persian 'used in' message using the longest table prefix", () => {
     const e = mapPrismaError({
       code: "P2003",

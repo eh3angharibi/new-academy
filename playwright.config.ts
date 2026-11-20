@@ -33,7 +33,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `npx next dev -p ${PORT}`,
-    url: `${baseURL}/api/health`,
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
     env: {
