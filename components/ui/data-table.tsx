@@ -1,0 +1,253 @@
+"use client";
+
+import {
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type RowData,
+  type SortingState,
+} from "@tanstack/react-table";
+import { useMemo, useState, type ReactNode } from "react";
+import { csvFileName, toCsv } from "@/lib/csv";
+import { normalizePersianText, toEnglishDigits, toPersianDigits } from "@/lib/normalize";
+import { cn } from "@/lib/utils";
+import { Button } from "./button";
+import { EmptyState } from "./states";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+  DownloadIcon,
+  SearchIcon,
+  SortAscIcon,
+  SortDescIcon,
+  SortIcon,
+} from "./icons";
+import { fieldClass } from "./input";
+
+declare module "@tanstack/react-table" {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface ColumnMeta<TData extends RowData, TValue> {
+    /** Plain value for CSV export; defaults to the accessor value. `false` excludes the column. */
+    csv?: ((row: TData) => unknown) | false;
+    /** Header text used in CSV when `header` is not a string. */
+    label?: string;
+    className?: string;
+  }
+}
+
+type DataTableProps<T> = {
+  columns: ColumnDef<T, unknown>[];
+  data: T[];
+  /** Base file name for CSV export; omit to hide the export button. */
+  exportName?: string;
+  searchPlaceholder?: string;
+  toolbar?: ReactNode;
+  emptyMessage?: string;
+  pageSize?: number;
+  getRowId?: (row: T) => string;
+};
+
+const norm = (v: unknown) => normalizePersianText(toEnglishDigits(String(v ?? ""))).toLowerCase();
+
+/** The one table used across the app: sort, search, paginate, export CSV. */
+export function DataTable<T>({
+  columns,
+  data,
+  exportName,
+  searchPlaceholder = "جست‌وجو…",
+  toolbar,
+  emptyMessage = "هنوز موردی ثبت نشده است",
+  pageSize = 20,
+  getRowId,
+}: DataTableProps<T>) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [globalFilter, setGlobalFilter] = useState("");
+
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table is the chosen table engine
+  const table = useReactTable({
+    data,
+    columns,
+    state: { sorting, globalFilter },
+    onSortingChange: setSorting,
+    onGlobalFilterChange: setGlobalFilter,
+    globalFilterFn: (row, columnId, filter) => norm(row.getValue(columnId)).includes(norm(filter)),
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getRowId,
+    initialState: { pagination: { pageSize } },
+  });
+
+  const exportCsv = useMemo(
+    () => () => {
+      const cols = table
+        .getAllLeafColumns()
+        .filter((c) => c.columnDef.meta?.csv !== false && c.id !== "actions");
+      const csv = toCsv(
+        table.getFilteredRowModel().rows,
+        cols.map((c) => ({
+          header:
+            c.columnDef.meta?.label ?? (typeof c.columnDef.header === "string" ? c.columnDef.header : c.id),
+          value: (row) => {
+            const fn = c.columnDef.meta?.csv;
+            return typeof fn === "function" ? fn(row.original) : row.getValue(c.id);
+          },
+        })),
+      );
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const a = Object.assign(document.createElement("a"), {
+        href: url,
+        download: csvFileName(exportName ?? "export"),
+      });
+      a.click();
+      URL.revokeObjectURL(url);
+    },
+    [table, exportName],
+  );
+
+  const { pageIndex } = table.getState().pagination;
+  const pageCount = table.getPageCount();
+  const total = table.getFilteredRowModel().rows.length;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-72">
+          <SearchIcon
+            className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted-foreground"
+            aria-hidden
+          />
+          <input
+            value={globalFilter}
+            onChange={(e) => setGlobalFilter(e.target.value)}
+            placeholder={searchPlaceholder}
+            aria-label="جست‌وجو در جدول"
+            className={cn(fieldClass, "h-10 ps-9")}
+          />
+        </div>
+        <div className="ms-auto flex flex-wrap items-center gap-2">
+          {toolbar}
+          {exportName && (
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<DownloadIcon />}
+              onClick={exportCsv}
+              disabled={total === 0}
+            >
+              خروجی CSV
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+        <table className="w-full min-w-max text-sm">
+          <thead className="bg-surface-muted text-muted-foreground">
+            {table.getHeaderGroups().map((hg) => (
+              <tr key={hg.id}>
+                {hg.headers.map((h) => {
+                  const sorted = h.column.getIsSorted();
+                  return (
+                    <th
+                      key={h.id}
+                      className={cn("px-3 py-2.5 text-start font-medium", h.column.columnDef.meta?.className)}
+                    >
+                      {h.isPlaceholder ? null : h.column.getCanSort() ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1"
+                          onClick={h.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(h.column.columnDef.header, h.getContext())}
+                          {sorted === "asc" ? (
+                            <SortAscIcon className="size-3.5" />
+                          ) : sorted === "desc" ? (
+                            <SortDescIcon className="size-3.5" />
+                          ) : (
+                            <SortIcon className="size-3.5 opacity-40" />
+                          )}
+                        </button>
+                      ) : (
+                        flexRender(h.column.columnDef.header, h.getContext())
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {table.getRowModel().rows.map((row) => (
+              <tr key={row.id} className="border-t border-border hover:bg-surface-muted/50">
+                {row.getVisibleCells().map((cell) => (
+                  <td
+                    key={cell.id}
+                    className={cn("px-3 py-2.5 align-middle", cell.column.columnDef.meta?.className)}
+                  >
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {total === 0 && <EmptyState title={globalFilter ? "نتیجه‌ای یافت نشد" : emptyMessage} />}
+      </div>
+
+      {pageCount > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          <span>
+            {toPersianDigits(total)} مورد — صفحه‌ی {toPersianDigits(pageIndex + 1)} از{" "}
+            {toPersianDigits(pageCount)}
+          </span>
+          <div className="flex gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="صفحه‌ی اول"
+              onClick={() => table.setPageIndex(0)}
+              disabled={!table.getCanPreviousPage()}
+            >
+              <ChevronsRightIcon />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="صفحه‌ی قبل"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
+              <ChevronRightIcon />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="صفحه‌ی بعد"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+            >
+              <ChevronLeftIcon />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="صفحه‌ی آخر"
+              onClick={() => table.setPageIndex(pageCount - 1)}
+              disabled={!table.getCanNextPage()}
+            >
+              <ChevronsLeftIcon />
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

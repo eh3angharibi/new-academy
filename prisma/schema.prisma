@@ -1,0 +1,23 @@
+// Data model for «مرکز رشد و توسعه». See docs/DECISIONS.md for conventions:
+// - uuid primary keys, `legacy_id` keeps the old Mongo ObjectId
+// - definition tables carry sort_order / is_active / created_at / updated_at
+// - referenced rows are protected with onDelete: Restrict
+// Models are added phase by phase (docs/PROGRESS.md).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Key/value bag for application-level metadata (schema version, install time).
+model AppMeta {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_meta")
+}

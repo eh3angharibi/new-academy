@@ -1,0 +1,39 @@
+# Development stack: `docker compose up -d postgres` then `npm run dev`,
+# or `docker compose up --build` to run the production image as well.
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rava
+      POSTGRES_PASSWORD: rava
+      POSTGRES_DB: rava_academy
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rava"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    profiles: ["app"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://rava:rava@postgres:5432/rava_academy?schema=public
+      UPLOAD_DIR: /data/uploads
+      PORT: "3012"
+    ports:
+      - "3012:3012"
+    volumes:
+      - uploads:/data/uploads
+
+volumes:
+  pgdata:
+  uploads:
