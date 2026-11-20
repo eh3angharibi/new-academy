@@ -4,7 +4,7 @@ test("home page is RTL Persian with the three panels", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
-  await expect(page.getByRole("heading", { name: "مرکز رشد و توسعه" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "مرکز رشد و توسعه مدیریت" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "انتخاب پنل" });
   await expect(nav.getByRole("link")).toHaveCount(3);
 });

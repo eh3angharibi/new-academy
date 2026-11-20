@@ -218,3 +218,30 @@ const numberFmt = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 });
 export function formatNumberFa(value: number | null | undefined, empty = "—"): string {
   return value === null || value === undefined || Number.isNaN(value) ? empty : numberFmt.format(value);
 }
+
+const timeFmt = new Intl.DateTimeFormat("fa-IR", {
+  timeZone: TEHRAN,
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+const weekdayLongFmt = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+  timeZone: TEHRAN,
+  weekday: "long",
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
+
+/** «۱۴:۳۰:۰۵» (Tehran time) */
+export function formatTimeFa(value: DateInput, empty = "—"): string {
+  const d = toDate(value);
+  return d ? timeFmt.format(d) : empty;
+}
+
+/** «پنجشنبه ۹ مرداد ۱۴۰۳» */
+export function formatWeekdayDateFa(value: DateInput, empty = "—"): string {
+  const d = toDate(value);
+  return d ? weekdayLongFmt.format(d) : empty;
+}

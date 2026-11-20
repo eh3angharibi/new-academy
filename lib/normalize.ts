@@ -27,6 +27,20 @@ export function normalizePersianText(input: string): string {
 }
 
 /**
+ * Normalizes a stored title/name: Arabic ي/ى/ك → Persian, collapses spaces, trims. «ة» is kept
+ * («بقیةالله»); `searchKey` still treats it as «ه» for duplicates.
+ * Unlike `normalizePersianText` it keeps the zero-width non-joiner («دانشگاه‌ها»).
+ */
+export function normalizeTitle(input: string): string {
+  return input.replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").trim();
+}
+
+/** Comparison key for search and duplicate detection: letter variants, digits, ZWNJ and case folded. */
+export function searchKey(input: unknown): string {
+  return normalizePersianText(toEnglishDigits(String(input ?? ""))).toLowerCase();
+}
+
+/**
  * Normalizes an Iranian mobile number to 09XXXXXXXXX.
  * Accepts +989..., 00989..., 989..., 9..., with Persian digits, spaces and dashes.
  * Returns null when the result is not a valid mobile.

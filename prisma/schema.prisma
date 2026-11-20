@@ -61,9 +61,10 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  adminChanges AdminChangeLog[]
-  reportAudits ReportAuditLog[]
-  uploads      UploadArtifact[]
+  adminChanges  AdminChangeLog[]
+  reportAudits  ReportAuditLog[]
+  uploads       UploadArtifact[]
+  fieldVersions DynamicFieldDefinitionVersion[]
 
   @@index([roleSlug])
   @@map("users")
@@ -130,5 +131,149 @@ model UploadArtifact {
   uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   createdAt    DateTime @default(now()) @map("created_at")
 
+  personPhotos  PersonProfile[] @relation("PersonPhoto")
+  personResumes PersonProfile[] @relation("PersonResume")
+
   @@map("upload_artifacts")
+}
+
+// ───────────────────────────── 5.9 Dynamic fields ─────────────────────────────
+
+model DynamicFieldDefinition {
+  id                   String   @id @default(uuid()) @db.Uuid
+  legacyId             String?  @unique @map("legacy_id")
+  moduleKey            String   @map("module_key")
+  nameKey              String   @map("name_key")
+  label                String
+  fieldType            String   @map("field_type")
+  isRequired           Boolean  @default(false) @map("is_required")
+  formSortOrder        Int      @default(0) @map("form_sort_order")
+  tableSortOrder       Int      @default(0) @map("table_sort_order")
+  /// [{ value, label }] for select / multiselect when no vocabulary source is set.
+  options              Json     @default("[]")
+  personVocabularyKind String?  @map("person_vocabulary_kind")
+  /// Role slugs; empty = every role. super_admin always sees/edits.
+  visibleForRoles      String[] @default([]) @map("visible_for_roles")
+  editableForRoles     String[] @default([]) @map("editable_for_roles")
+  version              Int      @default(1)
+  sortOrder            Int      @default(0) @map("sort_order")
+  isActive             Boolean  @default(true) @map("is_active")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  versions DynamicFieldDefinitionVersion[]
+
+  @@unique([moduleKey, nameKey])
+  @@map("dynamic_field_definitions")
+}
+
+model DynamicFieldDefinitionVersion {
+  id        String                  @id @default(uuid()) @db.Uuid
+  legacyId  String?                 @unique @map("legacy_id")
+  fieldId   String?                 @map("field_id") @db.Uuid
+  field     DynamicFieldDefinition? @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+  version   Int
+  action    String
+  snapshot  Json
+  actorId   String?                 @map("actor_id") @db.Uuid
+  actor     User?                   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime                @default(now()) @map("created_at")
+
+  @@unique([fieldId, version])
+  @@map("dynamic_field_definition_versions")
+}
+
+// ───────────────────────────── 5.3 Person vocabulary ─────────────────────────────
+
+/// Values for person/employment pick-lists (gender, marital status, …). One table for all ten
+/// kinds; `kind` is validated against modules/person-vocabulary/kinds.ts. Profiles reference
+/// rows by id (onDelete: Restrict) so a used value cannot be deleted — deactivate it instead.
+model PersonVocabularyItem {
+  id                      String                 @id @default(uuid()) @db.Uuid
+  legacyId                String?                @unique @map("legacy_id")
+  kind                    String
+  name                    String
+  /// Hierarchical kinds only (county → province); see kinds.ts `parentKey`.
+  parentId                String?                @map("parent_id") @db.Uuid
+  parent                  PersonVocabularyItem?  @relation("PersonVocabularyParent", fields: [parentId], references: [id], onDelete: Restrict)
+  children                PersonVocabularyItem[] @relation("PersonVocabularyParent")
+  peopleGender            PersonProfile[]        @relation("PersonGender")
+  peopleMaritalStatus     PersonProfile[]        @relation("PersonMaritalStatus")
+  peopleContractType      PersonProfile[]        @relation("PersonContractType")
+  peopleEducationLevel    PersonProfile[]        @relation("PersonEducationLevel")
+  peopleFieldOfStudy      PersonProfile[]        @relation("PersonFieldOfStudy")
+  peopleUniversity        PersonProfile[]        @relation("PersonUniversity")
+  peopleUniversityType    PersonProfile[]        @relation("PersonUniversityType")
+  peopleRecruitmentMethod PersonProfile[]        @relation("PersonRecruitmentMethod")
+  peopleProvince          PersonProfile[]        @relation("PersonProvince")
+  peopleCounty            PersonProfile[]        @relation("PersonCounty")
+  sortOrder               Int                    @default(0) @map("sort_order")
+  isActive                Boolean                @default(true) @map("is_active")
+  createdAt               DateTime               @default(now()) @map("created_at")
+  updatedAt               DateTime               @updatedAt @map("updated_at")
+
+  @@unique([kind, name])
+  @@index([kind, isActive, sortOrder])
+  @@index([parentId])
+  @@map("person_vocabulary_items")
+}
+
+// ───────────────────────────── 5.4 HR: person profiles ─────────────────────────────
+
+/// A person in the talent pipeline (not necessarily a system user). Vocabulary references use
+/// onDelete: Restrict (a used value must be deactivated, not deleted — D-304). Province/county
+/// replace the spec's target year/university (D-307).
+model PersonProfile {
+  id                  String                @id @default(uuid()) @db.Uuid
+  legacyId            String?               @unique @map("legacy_id")
+  firstName           String                @map("first_name")
+  lastName            String                @map("last_name")
+  mobile              String?
+  nationalId          String?               @unique @map("national_id")
+  age                 Int?
+  genderId            String?               @map("gender_id") @db.Uuid
+  gender              PersonVocabularyItem? @relation("PersonGender", fields: [genderId], references: [id], onDelete: Restrict)
+  maritalStatusId     String?               @map("marital_status_id") @db.Uuid
+  maritalStatus       PersonVocabularyItem? @relation("PersonMaritalStatus", fields: [maritalStatusId], references: [id], onDelete: Restrict)
+  contractTypeId      String?               @map("contract_type_id") @db.Uuid
+  contractType        PersonVocabularyItem? @relation("PersonContractType", fields: [contractTypeId], references: [id], onDelete: Restrict)
+  educationLevelId    String?               @map("education_level_id") @db.Uuid
+  educationLevel      PersonVocabularyItem? @relation("PersonEducationLevel", fields: [educationLevelId], references: [id], onDelete: Restrict)
+  fieldOfStudyId      String?               @map("field_of_study_id") @db.Uuid
+  fieldOfStudy        PersonVocabularyItem? @relation("PersonFieldOfStudy", fields: [fieldOfStudyId], references: [id], onDelete: Restrict)
+  universityId        String?               @map("university_id") @db.Uuid
+  university          PersonVocabularyItem? @relation("PersonUniversity", fields: [universityId], references: [id], onDelete: Restrict)
+  universityTypeId    String?               @map("university_type_id") @db.Uuid
+  universityType      PersonVocabularyItem? @relation("PersonUniversityType", fields: [universityTypeId], references: [id], onDelete: Restrict)
+  recruitmentMethodId String?               @map("recruitment_method_id") @db.Uuid
+  recruitmentMethod   PersonVocabularyItem? @relation("PersonRecruitmentMethod", fields: [recruitmentMethodId], references: [id], onDelete: Restrict)
+  provinceId          String?               @map("province_id") @db.Uuid
+  province            PersonVocabularyItem? @relation("PersonProvince", fields: [provinceId], references: [id], onDelete: Restrict)
+  countyId            String?               @map("county_id") @db.Uuid
+  county              PersonVocabularyItem? @relation("PersonCounty", fields: [countyId], references: [id], onDelete: Restrict)
+  /// Free-text work history («سابقه»).
+  tenureNote          String?               @map("tenure_note")
+  /// employed | unemployed | on_leave | retired | other (modules/people/constants.ts)
+  employmentStatus    String                @default("employed") @map("employment_status")
+  photoId             String?               @map("photo_id") @db.Uuid
+  photo               UploadArtifact?       @relation("PersonPhoto", fields: [photoId], references: [id], onDelete: SetNull)
+  resumeId            String?               @map("resume_id") @db.Uuid
+  resume              UploadArtifact?       @relation("PersonResume", fields: [resumeId], references: [id], onDelete: SetNull)
+  isActive            Boolean               @default(true) @map("is_active")
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+
+  @@index([lastName, firstName])
+  @@index([isActive, employmentStatus])
+  @@index([genderId])
+  @@index([maritalStatusId])
+  @@index([contractTypeId])
+  @@index([educationLevelId])
+  @@index([fieldOfStudyId])
+  @@index([universityId])
+  @@index([universityTypeId])
+  @@index([recruitmentMethodId])
+  @@index([provinceId])
+  @@index([countyId])
+  @@map("person_profiles")
 }

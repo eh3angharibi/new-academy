@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark mode follows <html data-theme="dark"> (set before paint by PREFS_SCRIPT in lib/ui-prefs.ts). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /*
  * Design tokens. The three official brand colors are --brand-primary / --brand-secondary /
  * --brand-accent; change them here only. Everything else derives from these tokens.
@@ -22,6 +25,27 @@
   --warning: #d97706;
   --info: #2563eb;
   --radius: 0.625rem;
+  color-scheme: light;
+}
+
+/* Dark theme (screen only; printing always uses the light tokens). Brand colors are lifted for contrast. */
+@media screen {
+  [data-theme="dark"] {
+    --brand-primary: #14b8a6;
+    --brand-secondary: #0d9488;
+    --background: #0b1220;
+    --surface: #111a2b;
+    --surface-muted: #1c2638;
+    --foreground: #e2e8f0;
+    --muted-foreground: #94a3b8;
+    --border: #263247;
+    --primary-foreground: #04201d;
+    --danger: #f87171;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --info: #60a5fa;
+    color-scheme: dark;
+  }
 }
 
 @theme inline {
@@ -58,6 +82,13 @@ body {
 /* Numbers in inputs/tables keep a stable width. */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Desktop sidebar hidden with the hamburger button (state on <html data-sidebar>). */
+@media (min-width: 64rem) {
+  [data-sidebar="collapsed"] .app-sidebar {
+    display: none;
+  }
 }
 
 @media print {

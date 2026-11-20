@@ -4,11 +4,27 @@ import {
   normalizeDecimal,
   normalizeMobile,
   normalizePersianText,
+  normalizeTitle,
   parseNumber,
   round,
+  searchKey,
   toEnglishDigits,
   toPersianDigits,
 } from "@/lib/normalize";
+
+describe("normalizeTitle / searchKey", () => {
+  it("fixes Arabic letters and spacing but keeps the ZWNJ", () => {
+    expect(normalizeTitle("  علي   رضا ")).toBe("علی رضا");
+    expect(normalizeTitle("پاره‌وقت")).toBe("پاره‌وقت");
+    expect(normalizeTitle("كارشناسي")).toBe("کارشناسی");
+  });
+  it("folds digits, letter variants, ZWNJ and case for comparison", () => {
+    expect(searchKey("۱۴۰۵")).toBe(searchKey("1405"));
+    expect(searchKey("علي")).toBe(searchKey("علی"));
+    expect(searchKey("ABC")).toBe("abc");
+    expect(searchKey(null)).toBe("");
+  });
+});
 
 describe("digits", () => {
   it("converts Persian and Arabic digits to English", () => {

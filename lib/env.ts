@@ -12,6 +12,8 @@ const schema = z.object({
   MELIPAYAMAK_PATTERN_ID: z.string().optional(),
   MELIPAYAMAK_WSDL_URL: z.string().default("https://api.payamak-panel.com/post/Send.asmx?wsdl"),
   UPLOAD_DIR: z.string().default("./storage/uploads"),
+  /** Per-file upload limit. Must stay below the proxy body buffer (10MB, next.config). */
+  UPLOAD_MAX_MB: z.coerce.number().positive().max(9).default(5),
   NEXT_PUBLIC_SITE_URL: z.string().default("http://localhost:3012"),
 });
 

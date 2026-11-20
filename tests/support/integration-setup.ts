@@ -1,10 +1,14 @@
 import "dotenv/config";
+import os from "node:os";
+import path from "node:path";
 import { afterAll } from "vitest";
 
 // Point every Prisma client created in tests at the test database.
 process.env.DATABASE_URL = process.env.DATABASE_URL_TEST;
 Object.assign(process.env, { NODE_ENV: "test" });
 process.env.SMS_DRIVER = "console";
+// Uploaded files of tests never land in the developer's storage folder.
+process.env.UPLOAD_DIR = path.join(os.tmpdir(), "new-academy-test-uploads");
 
 afterAll(async () => {
   const { db } = await import("@/lib/db");

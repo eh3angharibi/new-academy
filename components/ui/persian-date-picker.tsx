@@ -2,19 +2,17 @@
 
 import { useState } from "react";
 import {
-  JALALI_MONTHS,
-  JALALI_WEEKDAYS,
   dateToJalali,
   formatJalaliString,
-  jalaliMonthLength,
   jalaliToDate,
   parseJalaliString,
   type JalaliDate,
 } from "@/lib/date-fa";
 import { toPersianDigits } from "@/lib/normalize";
 import { cn } from "@/lib/utils";
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./icons";
+import { CalendarIcon, CloseIcon } from "./icons";
 import { fieldClass } from "./input";
+import { JalaliMonth, type MonthView } from "./jalali-month";
 import { usePopover } from "./use-popover";
 
 type Props = {
@@ -38,7 +36,7 @@ export function PersianDatePicker({ value, onChange, placeholder = "۱۴۰۳/۰�
   const { open, setOpen, ref } = usePopover();
   const current = fromIso(value);
   const today = dateToJalali(new Date());
-  const [view, setView] = useState<{ jy: number; jm: number }>(current ?? today);
+  const [view, setView] = useState<MonthView>(current ?? today);
   const [text, setText] = useState<string | null>(null);
 
   const shown = text ?? (current ? toPersianDigits(formatJalaliString(current)) : "");
@@ -55,21 +53,6 @@ export function PersianDatePicker({ value, onChange, placeholder = "۱۴۰۳/۰�
     }
     setText(null);
   };
-
-  const move = (delta: number) => {
-    const m = view.jm + delta;
-    setView({ jy: view.jy + Math.floor((m - 1) / 12), jm: ((((m - 1) % 12) + 12) % 12) + 1 });
-  };
-
-  const firstWeekday = (jalaliToDate({ ...view, jd: 1 }).getUTCDay() + 1) % 7; // Saturday = 0
-  const days = jalaliMonthLength(view.jy, view.jm);
-  const cells: (number | null)[] = [
-    ...Array<null>(firstWeekday).fill(null),
-    ...Array.from({ length: days }, (_, i) => i + 1),
-  ];
-
-  const isSame = (a: JalaliDate | null, d: number) =>
-    !!a && a.jy === view.jy && a.jm === view.jm && a.jd === d;
 
   return (
     <div ref={ref} className="relative">
@@ -114,65 +97,16 @@ export function PersianDatePicker({ value, onChange, placeholder = "۱۴۰۳/۰�
           role="dialog"
           aria-label="تقویم"
         >
-          <div className="mb-2 flex items-center justify-between">
-            <button
-              type="button"
-              className="rounded p-1 hover:bg-surface-muted"
-              aria-label="ماه قبل"
-              onClick={() => move(-1)}
-            >
-              <ChevronRightIcon className="size-4" />
-            </button>
-            <div className="flex items-center gap-1 text-sm font-medium">
-              <span>{JALALI_MONTHS[view.jm - 1]}</span>
-              <input
-                aria-label="سال"
-                className="w-16 rounded border border-border bg-transparent text-center tabular-nums"
-                value={toPersianDigits(view.jy)}
-                onChange={(e) => {
-                  const y = Number(e.target.value.replace(/[۰-۹]/g, (c) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(c))));
-                  if (y > 1200 && y < 1600) setView({ ...view, jy: y });
-                }}
-              />
-            </div>
-            <button
-              type="button"
-              className="rounded p-1 hover:bg-surface-muted"
-              aria-label="ماه بعد"
-              onClick={() => move(1)}
-            >
-              <ChevronLeftIcon className="size-4" />
-            </button>
-          </div>
-          <div className="grid grid-cols-7 gap-1 text-center text-xs">
-            {JALALI_WEEKDAYS.map((w) => (
-              <span key={w} className="py-1 text-muted-foreground">
-                {w}
-              </span>
-            ))}
-            {cells.map((d, i) =>
-              d === null ? (
-                <span key={`e${i}`} />
-              ) : (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => {
-                    onChange(isoOf({ ...view, jd: d }));
-                    setText(null);
-                    setOpen(false);
-                  }}
-                  className={cn(
-                    "rounded py-1.5 tabular-nums hover:bg-surface-muted",
-                    isSame(today, d) && "ring-1 ring-primary",
-                    isSame(current, d) && "bg-primary text-primary-foreground hover:bg-secondary",
-                  )}
-                >
-                  {toPersianDigits(d)}
-                </button>
-              ),
-            )}
-          </div>
+          <JalaliMonth
+            view={view}
+            onViewChange={setView}
+            selected={current}
+            onPick={(j) => {
+              onChange(isoOf(j));
+              setText(null);
+              setOpen(false);
+            }}
+          />
           <div className="mt-2 flex justify-between text-xs">
             <button
               type="button"

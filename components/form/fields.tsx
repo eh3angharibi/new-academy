@@ -1,11 +1,13 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { Controller, useFormContext, type FieldValues, type Path } from "react-hook-form";
+import { FileDrop, type FileDropProps } from "@/components/ui/file-drop";
 import { FormField } from "@/components/ui/form-field";
 import { Checkbox, Input, Textarea } from "@/components/ui/input";
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { Select, type SelectOption } from "@/components/ui/select";
+import type { UploadDto } from "@/lib/file-types";
 
 type Common = { name: string; label: string; required?: boolean; hint?: string; className?: string };
 
@@ -138,5 +140,45 @@ export function CheckboxField({ name, label, hint }: Common) {
       <Checkbox label={label} {...register(name)} />
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
+  );
+}
+
+/**
+ * Single-file upload; the form value is the upload id (`photoId`), the file itself is uploaded
+ * as soon as it is picked. `initial` is the record's saved file.
+ */
+export function FileField({
+  name,
+  label,
+  required,
+  hint,
+  className,
+  initial,
+  ...drop
+}: Common & Omit<FileDropProps, "value" | "onChange" | "id"> & { initial: UploadDto | null }) {
+  const { control } = useFormContext();
+  const error = useFieldError(name);
+  const [file, setFile] = useState(initial);
+  return (
+    <FormField name={name} label={label} required={required} error={error} hint={hint} className={className}>
+      {(a11y) => (
+        <Controller
+          control={control}
+          name={name}
+          render={({ field }) => (
+            <FileDrop
+              {...drop}
+              {...a11y}
+              value={file}
+              savedHref={file?.id === initial?.id ? drop.savedHref : null}
+              onChange={(v) => {
+                setFile(v);
+                field.onChange(v?.id ?? null);
+              }}
+            />
+          )}
+        />
+      )}
+    </FormField>
   );
 }

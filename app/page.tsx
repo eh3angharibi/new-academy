@@ -1,5 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/shell/theme-toggle";
+import { BrandMark } from "@/components/ui/brand-mark";
+import { APP_NAME } from "@/lib/brand";
 import { LinkButton } from "@/components/ui/button";
 import { AssessmentIcon, DashboardIcon, LoginIcon, ViewIcon, type IconType } from "@/components/ui/icons";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -33,10 +35,13 @@ export default async function HomePage() {
   const user = await getCurrentUser();
   const cards = user ? PANEL_CARDS.filter((c) => user.panels.includes(c.key)) : PANEL_CARDS;
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-8 px-4 py-12">
+    <main className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-8 px-4 py-12">
+      <div className="absolute end-4 top-4">
+        <ThemeToggle />
+      </div>
       <div className="flex flex-col items-center gap-3 text-center">
-        <Image src="/brand/logo.png" alt="لوگوی مرکز رشد و توسعه" width={96} height={96} priority />
-        <h1 className="text-2xl font-bold sm:text-3xl">مرکز رشد و توسعه</h1>
+        <BrandMark className="size-16 rounded-2xl" />
+        <h1 className="text-2xl font-bold sm:text-3xl">{APP_NAME}</h1>
         <p className="text-muted-foreground">
           {user
             ? `${user.fullName} عزیز، پنل مورد نظر را انتخاب کنید`

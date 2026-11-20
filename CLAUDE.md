@@ -4,6 +4,7 @@
 
 Talent-management / HR-development platform for a holding group. Persian UI, RTL, Jalali dates.
 The full specification is `docs/SPEC.md` (source of truth).
+The business logic from the official bylaws («نظام جامع توسعه مدیریت») and its gaps vs the spec: `docs/DOMAIN.md`.
 The old Mongo/JS app (reference only) is `D:\Work\followup\rava-academy\rava-academy\releases\20260806161310`.
 
 ## Rules

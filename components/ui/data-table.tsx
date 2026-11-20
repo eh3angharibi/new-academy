@@ -13,7 +13,7 @@ import {
 } from "@tanstack/react-table";
 import { useMemo, useState, type ReactNode } from "react";
 import { csvFileName, toCsv } from "@/lib/csv";
-import { normalizePersianText, toEnglishDigits, toPersianDigits } from "@/lib/normalize";
+import { searchKey, toPersianDigits } from "@/lib/normalize";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { EmptyState } from "./states";
@@ -51,9 +51,23 @@ type DataTableProps<T> = {
   emptyMessage?: string;
   pageSize?: number;
   getRowId?: (row: T) => string;
+  /** Prepends a «ردیف» column numbering rows in their displayed order (across pages). */
+  rowNumbers?: boolean;
 };
 
-const norm = (v: unknown) => normalizePersianText(toEnglishDigits(String(v ?? ""))).toLowerCase();
+function rowNumberColumn<T>(): ColumnDef<T, unknown> {
+  return {
+    id: "rowNumber",
+    header: "ردیف",
+    enableSorting: false,
+    enableGlobalFilter: false,
+    meta: { csv: false, className: "w-14 tabular-nums text-muted-foreground" },
+    cell: ({ row, table }) => {
+      const { pageIndex, pageSize } = table.getState().pagination;
+      return toPersianDigits(pageIndex * pageSize + table.getRowModel().rows.indexOf(row) + 1);
+    },
+  };
+}
 
 /** The one table used across the app: sort, search, paginate, export CSV. */
 export function DataTable<T>({
@@ -65,18 +79,24 @@ export function DataTable<T>({
   emptyMessage = "هنوز موردی ثبت نشده است",
   pageSize = 20,
   getRowId,
+  rowNumbers = false,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
 
+  const allColumns = useMemo<ColumnDef<T, unknown>[]>(
+    () => (rowNumbers ? [rowNumberColumn<T>(), ...columns] : columns),
+    [columns, rowNumbers],
+  );
+
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table is the chosen table engine
   const table = useReactTable({
     data,
-    columns,
+    columns: allColumns,
     state: { sorting, globalFilter },
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
-    globalFilterFn: (row, columnId, filter) => norm(row.getValue(columnId)).includes(norm(filter)),
+    globalFilterFn: (row, columnId, filter) => searchKey(row.getValue(columnId)).includes(searchKey(filter)),
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),

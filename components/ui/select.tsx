@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { normalizePersianText, toEnglishDigits } from "@/lib/normalize";
+import { searchKey } from "@/lib/normalize";
 import { cn } from "@/lib/utils";
 import { CheckIcon, ChevronDownIcon, CloseIcon, SearchIcon } from "./icons";
 import { fieldClass } from "./input";
@@ -32,8 +32,6 @@ type MultiProps = BaseProps & {
   value: string[];
   onChange: (value: string[]) => void;
 };
-
-const searchKey = (s: string) => normalizePersianText(toEnglishDigits(s)).toLowerCase();
 
 /** Searchable single/multi select. Search ignores Arabic/Persian letter variants. */
 export function Select(props: SingleProps | MultiProps) {

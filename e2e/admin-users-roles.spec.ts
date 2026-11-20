@@ -52,7 +52,8 @@ test("holding admin sees the admin panel without super-only menus", async ({ pag
   await expect(page).toHaveURL(/\/admin$/);
   const menu = page.getByRole("navigation", { name: "منوی اصلی" });
   await expect(menu.getByRole("link", { name: "داشبورد" })).toBeVisible();
-  await expect(menu.getByRole("link", { name: "مدیریت کاربران" })).toHaveCount(0);
+  // Menu groups start collapsed, so include hidden links: the item must be absent, not just folded.
+  await expect(menu.getByRole("link", { name: "مدیریت کاربران", includeHidden: true })).toHaveCount(0);
   await page.goto("/admin/roles");
   await expect(page.getByRole("heading", { name: "دسترسی غیرمجاز" })).toBeVisible();
 });
@@ -62,4 +63,26 @@ test("audit log records admin changes", async ({ page }) => {
   await page.goto("/admin/audit-log");
   await expect(page.getByRole("heading", { name: "گزارش تغییرات" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "ایجاد" }).first()).toBeVisible();
+});
+
+test("header: dark mode, clock/calendar and hamburger are remembered", async ({ page }) => {
+  await loginAs(page, "super_admin");
+  const html = page.locator("html");
+  await page.getByTestId("theme-toggle").click();
+  const theme = await html.getAttribute("data-theme");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", theme!);
+
+  await page.getByTestId("header-clock").click();
+  await expect(page.getByRole("dialog", { name: "تقویم" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const sidebar = page.locator(".app-sidebar");
+  await expect(sidebar).toBeVisible();
+  await page.getByTestId("menu-toggle").click();
+  await expect(sidebar).toBeHidden();
+  await page.reload();
+  await expect(sidebar).toBeHidden();
+  await page.getByTestId("menu-toggle").click();
+  await expect(sidebar).toBeVisible();
 });

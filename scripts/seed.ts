@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 import { PrismaClient } from "../generated/prisma/client";
 import { normalizeMobile } from "../lib/normalize";
 import { DEMO_PASSWORD, DEMO_USERS } from "./seed-data/demo-users";
+import { seedPersonVocabulary } from "./seed-data/person-vocabulary";
 import { seedSystemRoles } from "./seed-data/roles";
 
 type SeedStep = { name: string; run: (db: PrismaClient) => Promise<void> };
@@ -57,6 +58,7 @@ const steps: SeedStep[] = [
       }
     },
   },
+  { name: "person-vocabulary", run: seedPersonVocabulary },
 ];
 
 async function reset(db: PrismaClient) {

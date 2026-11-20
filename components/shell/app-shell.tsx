@@ -1,16 +1,20 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { CloseIcon, LogoutIcon, MenuIcon } from "@/components/ui/icons";
+import { BrandLockup } from "@/components/ui/brand-mark";
+import { ChevronDownIcon, CloseIcon, LogoutIcon, MenuIcon } from "@/components/ui/icons";
 import { apiPost } from "@/lib/api-client";
 import { notify } from "@/lib/notify";
 import type { Panel } from "@/lib/permissions";
+import { setUiPref, UI_PREFS } from "@/lib/ui-prefs";
+import { useUiPref } from "@/lib/ui-prefs-client";
 import { cn } from "@/lib/utils";
-import { NAV } from "./nav";
+import { HeaderClock } from "./header-clock";
+import { NAV, type NavItem } from "./nav";
+import { ThemeToggle } from "./theme-toggle";
 
 type ShellProps = {
   panel: Panel;
@@ -28,11 +32,27 @@ export function AppShell({ panel, title, allowedHrefs, user, otherPanels, childr
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const collapsed = useUiPref(UI_PREFS.sidebar) === "collapsed";
+  // Hamburger: drawer on phones/tablets, show/hide the sidebar on desktop (remembered).
+  const toggleMenu = () => {
+    if (window.matchMedia("(min-width: 64rem)").matches)
+      setUiPref(UI_PREFS.sidebar, collapsed ? "open" : "collapsed");
+    else setOpen(true);
+  };
   const allowed = new Set(allowedHrefs);
-  const items = NAV[panel].filter((i) => allowed.has(i.href));
+  // Keep groups that are not built yet (no items); hide groups whose items the user may not open.
+  const sections = NAV[panel]
+    .map((s) => ({ ...s, items: s.items.filter((i) => allowed.has(i.href)), planned: s.items.length === 0 }))
+    .filter((s) => s.planned || s.items.length > 0);
   const root = `/${panel}`;
-  const isActive = (href: string) =>
+  const matches = (href: string) =>
     href === root ? pathname === root : pathname === href || pathname.startsWith(`${href}/`);
+  // Only the most specific match is active (e.g. /admin/learning/courses, not also /admin/learning).
+  const activeHref = sections
+    .flatMap((s) => s.items.map((i) => i.href))
+    .filter(matches)
+    .sort((a, b) => b.length - a.length)[0];
+  const isActive = (href: string) => href === activeHref;
 
   const logout = async () => {
     setLeaving(true);
@@ -46,23 +66,50 @@ export function AppShell({ panel, title, allowedHrefs, user, otherPanels, childr
     }
   };
 
+  const link = ({ href, label, icon: Icon }: NavItem) => (
+    <Link
+      key={href}
+      href={href}
+      onClick={() => setOpen(false)}
+      aria-current={isActive(href) ? "page" : undefined}
+      className={cn(
+        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+        isActive(href) ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-muted",
+      )}
+    >
+      <Icon className="size-4 shrink-0" aria-hidden />
+      {label}
+    </Link>
+  );
+
   const sidebar = (
     <nav aria-label="منوی اصلی" className="flex flex-col gap-1 p-3">
-      {items.map(({ href, label, icon: Icon }) => (
-        <Link
-          key={href}
-          href={href}
-          onClick={() => setOpen(false)}
-          aria-current={isActive(href) ? "page" : undefined}
-          className={cn(
-            "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-            isActive(href) ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-muted",
-          )}
-        >
-          <Icon className="size-4 shrink-0" aria-hidden />
-          {label}
-        </Link>
-      ))}
+      {sections.map(({ key, title: groupTitle, icon: GroupIcon, items }) =>
+        !groupTitle ? (
+          <div key={key} className="flex flex-col gap-1">
+            {items.map(link)}
+          </div>
+        ) : (
+          // Collapsed by default; only the group holding the current page starts open.
+          <details key={key} open={items.some((i) => isActive(i.href))} className="group/section mt-2">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-muted-foreground select-none hover:bg-surface-muted [&::-webkit-details-marker]:hidden">
+              {GroupIcon && <GroupIcon className="size-4 shrink-0" aria-hidden />}
+              <span className="flex-1">{groupTitle}</span>
+              <ChevronDownIcon
+                className="size-4 shrink-0 transition-transform group-open/section:rotate-180"
+                aria-hidden
+              />
+            </summary>
+            <div className="mt-1 flex flex-col gap-1 ps-3">
+              {items.length > 0 ? (
+                items.map(link)
+              ) : (
+                <p className="px-3 py-1.5 text-xs text-muted-foreground/70">به‌زودی</p>
+              )}
+            </div>
+          </details>
+        ),
+      )}
       {otherPanels.length > 0 && (
         <div className="mt-4 border-t border-border pt-3">
           <p className="px-3 pb-1 text-xs text-muted-foreground">رفتن به</p>
@@ -82,7 +129,7 @@ export function AppShell({ panel, title, allowedHrefs, user, otherPanels, childr
 
   return (
     <div className="flex min-h-screen flex-1">
-      <aside className="hidden w-64 shrink-0 border-e border-border bg-surface lg:block">
+      <aside className="app-sidebar hidden w-64 shrink-0 border-e border-border bg-surface lg:block">
         <div className="sticky top-0 max-h-screen overflow-y-auto">
           <Brand title={title} />
           {sidebar}
@@ -109,22 +156,36 @@ export function AppShell({ panel, title, allowedHrefs, user, otherPanels, childr
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
-            aria-label="باز کردن منو"
-            onClick={() => setOpen(true)}
+            aria-label="منو"
+            title="منو"
+            aria-expanded={open || !collapsed}
+            data-testid="menu-toggle"
+            onClick={toggleMenu}
           >
             <MenuIcon />
           </Button>
-          <span className="font-bold lg:hidden">{title}</span>
-          <div className="ms-auto flex items-center gap-3">
+          {/* Product name in the header when the sidebar (which shows it) is not visible. */}
+          <Link href="/" className={cn("min-w-0", !collapsed && "lg:hidden")}>
+            <BrandLockup nameClassName="hidden truncate text-sm sm:block" />
+          </Link>
+          <div className="ms-auto flex items-center gap-2 sm:gap-3">
+            <HeaderClock />
+            <ThemeToggle />
             <div className="hidden text-end sm:block">
               <p className="text-sm font-medium" data-testid="current-user">
                 {user.fullName}
               </p>
               <p className="text-xs text-muted-foreground">{user.roleName}</p>
             </div>
-            <Button variant="outline" size="sm" icon={<LogoutIcon />} loading={leaving} onClick={logout}>
-              خروج
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<LogoutIcon />}
+              loading={leaving}
+              onClick={logout}
+              aria-label="خروج"
+            >
+              <span className="hidden sm:inline">خروج</span>
             </Button>
           </div>
         </header>
@@ -136,12 +197,9 @@ export function AppShell({ panel, title, allowedHrefs, user, otherPanels, childr
 
 function Brand({ title }: { title: string }) {
   return (
-    <Link href="/" className="flex items-center gap-2 px-4 py-4">
-      <Image src="/brand/logo.png" alt="" width={32} height={32} />
-      <span className="flex flex-col leading-tight">
-        <span className="text-sm font-bold">مرکز رشد و توسعه</span>
-        <span className="text-xs text-muted-foreground">{title}</span>
-      </span>
+    <Link href="/" className="flex flex-col gap-1 px-4 py-4">
+      <BrandLockup nameClassName="text-sm" />
+      <span className="ps-11 text-xs text-muted-foreground">{title}</span>
     </Link>
   );
 }
