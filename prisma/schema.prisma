@@ -21,3 +21,114 @@ model AppMeta {
 
   @@map("app_meta")
 }
+
+// ───────────────────────────── 5.1 Users & access ─────────────────────────────
+
+model Role {
+  id             String   @id @default(uuid()) @db.Uuid
+  legacyId       String?  @unique @map("legacy_id")
+  slug           String   @unique
+  name           String
+  description    String?
+  isSystem       Boolean  @default(false) @map("is_system")
+  isSuper        Boolean  @default(false) @map("is_super")
+  permissionKeys String[] @default([]) @map("permission_keys")
+  sortOrder      Int      @default(0) @map("sort_order")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  legacyId     String?   @unique @map("legacy_id")
+  firstName    String    @map("first_name")
+  lastName     String    @map("last_name")
+  mobile       String    @unique
+  nationalId   String?   @unique @map("national_id")
+  email        String?
+  passwordHash String?   @map("password_hash")
+  roleSlug     String    @map("role_slug")
+  role         Role      @relation(fields: [roleSlug], references: [slug], onUpdate: Cascade, onDelete: Restrict)
+  isActive     Boolean   @default(true) @map("is_active")
+  /// Bumped on password change / deactivation to invalidate existing JWTs.
+  tokenVersion Int       @default(0) @map("token_version")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  adminChanges AdminChangeLog[]
+  reportAudits ReportAuditLog[]
+  uploads      UploadArtifact[]
+
+  @@index([roleSlug])
+  @@map("users")
+}
+
+model Otp {
+  id        String   @id @default(uuid()) @db.Uuid
+  legacyId  String?  @unique @map("legacy_id")
+  phone     String
+  /// sha256(code + JWT_SECRET); the plain code is never stored.
+  codeHash  String   @map("code_hash")
+  /// 1 = register, 2 = forgot password, 3 = login
+  kind      Int
+  attempts  Int      @default(0)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([phone, kind, createdAt])
+  @@index([expiresAt])
+  @@map("otps")
+}
+
+model AdminChangeLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  legacyId   String?  @unique @map("legacy_id")
+  actorId    String?  @map("actor_id") @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  resource   String
+  resourceId String?  @map("resource_id")
+  summary    String?
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([resource, resourceId])
+  @@index([createdAt])
+  @@map("admin_change_logs")
+}
+
+model ReportAuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  legacyId  String?  @unique @map("legacy_id")
+  actorId   String?  @map("actor_id") @db.Uuid
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorRole String?  @map("actor_role")
+  reportKey String   @map("report_key")
+  action    String
+  route     String?
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([reportKey, createdAt])
+  @@map("report_audit_logs")
+}
+
+model UploadArtifact {
+  id           String   @id @default(uuid()) @db.Uuid
+  legacyId     String?  @unique @map("legacy_id")
+  fileId       String   @unique @map("file_id")
+  originalName String   @map("original_name")
+  mimeType     String   @map("mime_type")
+  size         Int
+  uploadedById String?  @map("uploaded_by_id") @db.Uuid
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("upload_artifacts")
+}

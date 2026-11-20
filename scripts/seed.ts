@@ -4,7 +4,11 @@
  */
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
+import bcrypt from "bcryptjs";
 import { PrismaClient } from "../generated/prisma/client";
+import { normalizeMobile } from "../lib/normalize";
+import { DEMO_PASSWORD, DEMO_USERS } from "./seed-data/demo-users";
+import { seedSystemRoles } from "./seed-data/roles";
 
 type SeedStep = { name: string; run: (db: PrismaClient) => Promise<void> };
 
@@ -17,6 +21,40 @@ const steps: SeedStep[] = [
         create: { key: "seeded_at", value: new Date().toISOString() },
         update: { value: new Date().toISOString() },
       });
+    },
+  },
+  { name: "system-roles", run: seedSystemRoles },
+  {
+    name: "super-admin",
+    run: async (db) => {
+      const mobile = normalizeMobile(process.env.SEED_ADMIN_MOBILE ?? "");
+      const password = process.env.SEED_ADMIN_PASSWORD;
+      if (!mobile || !password) return console.log("  (SEED_ADMIN_MOBILE/PASSWORD not set — skipped)");
+      await db.user.upsert({
+        where: { mobile },
+        create: {
+          mobile,
+          firstName: "ادمین",
+          lastName: "کل",
+          roleSlug: "super_admin",
+          passwordHash: await bcrypt.hash(password, 10),
+        },
+        update: {},
+      });
+    },
+  },
+  {
+    name: "demo-users",
+    run: async (db) => {
+      if (process.env.NODE_ENV === "production") return;
+      const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+      for (const u of DEMO_USERS) {
+        await db.user.upsert({
+          where: { mobile: u.mobile },
+          create: { ...u, passwordHash },
+          update: { roleSlug: u.roleSlug, isActive: true, passwordHash },
+        });
+      }
     },
   },
 ];

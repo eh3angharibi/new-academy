@@ -1,21 +1,27 @@
 import Image from "next/image";
 import Link from "next/link";
-import { AssessmentIcon, DashboardIcon, ViewIcon, type IconType } from "@/components/ui/icons";
+import { LinkButton } from "@/components/ui/button";
+import { AssessmentIcon, DashboardIcon, LoginIcon, ViewIcon, type IconType } from "@/components/ui/icons";
+import { getCurrentUser } from "@/lib/auth/session";
+import type { Panel } from "@/lib/permissions";
 
-const PANELS: { href: string; title: string; description: string; icon: IconType }[] = [
+const PANEL_CARDS: { key: Panel; href: string; title: string; description: string; icon: IconType }[] = [
   {
+    key: "admin",
     href: "/admin",
     title: "پنل مدیریت",
     description: "ساختار سازمانی، افراد، شایستگی‌ها، کانون ارزیابی و مخزن استعداد",
     icon: DashboardIcon,
   },
   {
+    key: "assessor",
     href: "/assessor",
     title: "پنل ارزیاب",
     description: "برنامه‌های ارزیابی تخصیص‌یافته و ثبت نتایج",
     icon: AssessmentIcon,
   },
   {
+    key: "viewer",
     href: "/viewer",
     title: "پنل مشاهده‌گر",
     description: "داشبوردها و گزارش‌های مدیریتی (فقط خواندنی)",
@@ -23,16 +29,22 @@ const PANELS: { href: string; title: string; description: string; icon: IconType
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const user = await getCurrentUser();
+  const cards = user ? PANEL_CARDS.filter((c) => user.panels.includes(c.key)) : PANEL_CARDS;
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-8 px-4 py-12">
       <div className="flex flex-col items-center gap-3 text-center">
         <Image src="/brand/logo.png" alt="لوگوی مرکز رشد و توسعه" width={96} height={96} priority />
         <h1 className="text-2xl font-bold sm:text-3xl">مرکز رشد و توسعه</h1>
-        <p className="text-muted-foreground">سامانه‌ی مدیریت استعداد و توسعه‌ی منابع انسانی</p>
+        <p className="text-muted-foreground">
+          {user
+            ? `${user.fullName} عزیز، پنل مورد نظر را انتخاب کنید`
+            : "سامانه‌ی مدیریت استعداد و توسعه‌ی منابع انسانی"}
+        </p>
       </div>
       <nav aria-label="انتخاب پنل" className="grid w-full gap-4 sm:grid-cols-3">
-        {PANELS.map(({ href, title, description, icon: Icon }) => (
+        {cards.map(({ href, title, description, icon: Icon }) => (
           <Link
             key={href}
             href={href}
@@ -44,6 +56,11 @@ export default function HomePage() {
           </Link>
         ))}
       </nav>
+      {!user && (
+        <LinkButton href="/auth/login" size="lg" icon={<LoginIcon />}>
+          ورود به سامانه
+        </LinkButton>
+      )}
     </main>
   );
 }
