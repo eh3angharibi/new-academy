@@ -44,6 +44,8 @@ export type PersonValues = z.output<typeof personSchema>;
 
 export type PersonDto = {
   id: string;
+  /** Stable record number («ردیف»): 1 = first registered profile. */
+  rowNo: number;
   firstName: string;
   lastName: string;
   fullName: string;
@@ -55,9 +57,9 @@ export type PersonDto = {
   employmentStatusLabel: string;
   photo: UploadDto | null;
   resume: UploadDto | null;
-  /** Job title of the current assignment — filled once assignments exist (phase 5, D-503). */
+  /** Job title of the current primary assignment (D-802). */
   currentPosition: string | null;
-  /** Entry path of the current assignment — same as above. */
+  /** Entry path of that assignment. */
   entryPath: string | null;
   isActive: boolean;
   createdAt: string;

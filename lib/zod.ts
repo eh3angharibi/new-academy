@@ -138,6 +138,25 @@ export const zOptionalDate = () =>
 
 export const zSortOrder = () => zInt(0, 1_000_000).default(0);
 
+/** Absolute http(s) link (no `javascript:` or other schemes). */
+export const zUrl = (max = 1000) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((v) => {
+      try {
+        return ["http:", "https:"].includes(new URL(v).protocol);
+      } catch {
+        return false;
+      }
+    }, "نشانی باید با http:// یا https:// شروع شود");
+
+/** Optional `zUrl`; empty string becomes null. */
+export const zOptionalUrl = (max = 1000) =>
+  z.preprocess((v) => emptyToUndefined(v) ?? null, zUrl(max).nullable());
+
 /** `^[a-z][a-z0-9_]*$` keys (role slug, dynamic field nameKey). */
 export const zSlug = (max = 64) =>
   z

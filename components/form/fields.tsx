@@ -11,7 +11,8 @@ import type { UploadDto } from "@/lib/file-types";
 
 type Common = { name: string; label: string; required?: boolean; hint?: string; className?: string };
 
-function useFieldError(name: string): string | undefined {
+/** Error message of a (possibly nested, dot-separated) field, or of an array's root. */
+export function useFieldError(name: string): string | undefined {
   const {
     formState: { errors },
   } = useFormContext();
@@ -48,12 +49,21 @@ export function PasswordField(props: Common & { autoComplete?: string }) {
   );
 }
 
-export function TextareaField({ name, label, required, hint, className, rows }: Common & { rows?: number }) {
+export function TextareaField({
+  name,
+  label,
+  required,
+  hint,
+  className,
+  rows,
+  dir,
+  placeholder,
+}: Common & { rows?: number; dir?: "ltr" | "rtl"; placeholder?: string }) {
   const { register } = useFormContext();
   const error = useFieldError(name);
   return (
     <FormField name={name} label={label} required={required} error={error} hint={hint} className={className}>
-      {(a11y) => <Textarea {...a11y} rows={rows} {...register(name)} />}
+      {(a11y) => <Textarea {...a11y} rows={rows} dir={dir} placeholder={placeholder} {...register(name)} />}
     </FormField>
   );
 }

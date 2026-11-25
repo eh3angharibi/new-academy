@@ -8,7 +8,10 @@ import bcrypt from "bcryptjs";
 import { PrismaClient } from "../generated/prisma/client";
 import { normalizeMobile } from "../lib/normalize";
 import { DEMO_PASSWORD, DEMO_USERS } from "./seed-data/demo-users";
+import { seedCenterReviewCriteria } from "./seed-data/center-review-criteria";
+import { seedJobFamilies } from "./seed-data/job-families";
 import { seedPersonVocabulary } from "./seed-data/person-vocabulary";
+import { seedRatingScales } from "./seed-data/rating-scales";
 import { seedSystemRoles } from "./seed-data/roles";
 
 type SeedStep = { name: string; run: (db: PrismaClient) => Promise<void> };
@@ -59,6 +62,9 @@ const steps: SeedStep[] = [
     },
   },
   { name: "person-vocabulary", run: seedPersonVocabulary },
+  { name: "job-families", run: seedJobFamilies },
+  { name: "rating-scales", run: seedRatingScales },
+  { name: "center-review-criteria", run: seedCenterReviewCriteria },
 ];
 
 async function reset(db: PrismaClient) {

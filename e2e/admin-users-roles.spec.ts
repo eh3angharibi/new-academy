@@ -43,7 +43,8 @@ test("super admin creates a role with permissions; super-only keys are locked", 
   await expect(page.getByLabel("مدیریت کاربران")).toBeDisabled();
   await page.getByLabel("توسعه و یادگیری").check();
   await page.getByRole("button", { name: "ذخیره" }).click();
-  await expect(page.getByRole("heading", { name: "کارشناس آموزش" })).toBeVisible();
+  // First save compiles the API route and the role page on a cold dev server.
+  await expect(page.getByRole("heading", { name: "کارشناس آموزش" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("پنل مدیریت — توسعه و یادگیری")).toBeVisible();
 });
 
@@ -67,6 +68,8 @@ test("audit log records admin changes", async ({ page }) => {
 
 test("header: dark mode, clock/calendar and hamburger are remembered", async ({ page }) => {
   await loginAs(page, "super_admin");
+  // Super admin lands on the panel chooser; the clock and sidebar belong to the panel shell.
+  await page.goto("/admin");
   const html = page.locator("html");
   await page.getByTestId("theme-toggle").click();
   const theme = await html.getAttribute("data-theme");

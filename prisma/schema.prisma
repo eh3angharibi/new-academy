@@ -61,10 +61,15 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  adminChanges  AdminChangeLog[]
-  reportAudits  ReportAuditLog[]
-  uploads       UploadArtifact[]
-  fieldVersions DynamicFieldDefinitionVersion[]
+  adminChanges        AdminChangeLog[]
+  reportAudits        ReportAuditLog[]
+  uploads             UploadArtifact[]
+  fieldVersions       DynamicFieldDefinitionVersion[]
+  assessor            Assessor?
+  finalizedCandidates AssessmentCandidate[]           @relation("CandidateFinalizedBy")
+  personEvents        PersonEvent[]                   @relation("PersonEventActor")
+  finishedRuns        LearningRun[]                   @relation("LearningRunFinishedBy")
+  certificateEvents   CertificateEvent[]              @relation("CertificateEventActor")
 
   @@index([roleSlug])
   @@map("users")
@@ -131,8 +136,10 @@ model UploadArtifact {
   uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   createdAt    DateTime @default(now()) @map("created_at")
 
-  personPhotos  PersonProfile[] @relation("PersonPhoto")
-  personResumes PersonProfile[] @relation("PersonResume")
+  personPhotos    PersonProfile[]       @relation("PersonPhoto")
+  personResumes   PersonProfile[]       @relation("PersonResume")
+  courseSyllabi   LearningCourse[]      @relation("LearningCourseSyllabus")
+  detailedReports AssessmentCandidate[] @relation("CandidateDetailedReport")
 
   @@map("upload_artifacts")
 }
@@ -207,6 +214,7 @@ model PersonVocabularyItem {
   peopleRecruitmentMethod PersonProfile[]        @relation("PersonRecruitmentMethod")
   peopleProvince          PersonProfile[]        @relation("PersonProvince")
   peopleCounty            PersonProfile[]        @relation("PersonCounty")
+  orgUnitsInProvince      OrgUnit[]              @relation("OrgUnitProvince")
   sortOrder               Int                    @default(0) @map("sort_order")
   isActive                Boolean                @default(true) @map("is_active")
   createdAt               DateTime               @default(now()) @map("created_at")
@@ -218,50 +226,125 @@ model PersonVocabularyItem {
   @@map("person_vocabulary_items")
 }
 
+/// How a person enters the centre («نحوه‌ی ورود به مرکز»), e.g. talent identification or
+/// appointment. Referenced later by job assignments, competencies, tools and participants.
+/// «نحوه‌ی ورود به مرکز» = a programme/round through which people enter the centre (e.g. «طرح
+/// استعدادیابی چمران ۱»). `kind` is the fixed entry type (modules/entry-paths/kinds.ts); the job
+/// families and levels it targets are separate columns, not part of the name (D-714).
+model AssignmentEntryPath {
+  id          String    @id @default(uuid()) @db.Uuid
+  legacyId    String?   @unique @map("legacy_id")
+  name        String    @unique
+  code        String?   @unique
+  /// talent | appointment | development
+  kind        String
+  /// planned | running | closed
+  status      String    @default("running")
+  startDate   DateTime? @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  description String?
+  /// Target management levels (1..4); empty = every level.
+  levels      Int[]     @default([])
+  sortOrder   Int       @default(0) @map("sort_order")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  families          EntryPathJobFamily[]
+  legacyKeys        EntryPathLegacyKey[]
+  assignments       PersonJobAssignment[]
+  competencyModels  CompetencyModel[]
+  assessmentCenters AssessmentCenter[]
+  learningRuns      LearningRun[]
+
+  @@index([isActive, sortOrder])
+  @@index([kind])
+  @@map("assignment_entry_paths")
+}
+
+/// Target job families of an entry path (none = every family).
+model EntryPathJobFamily {
+  entryPathId String              @map("entry_path_id") @db.Uuid
+  entryPath   AssignmentEntryPath @relation(fields: [entryPathId], references: [id], onDelete: Cascade)
+  jobFamilyId String              @map("job_family_id") @db.Uuid
+  jobFamily   JobFamily           @relation(fields: [jobFamilyId], references: [id], onDelete: Restrict)
+
+  @@id([entryPathId, jobFamilyId])
+  @@index([jobFamilyId])
+  @@map("entry_path_job_families")
+}
+
+/// Old-app entry path ids → (entry path, job family): the old app packed the family into the name
+/// («طرح استعدادیابی چمران یک - گروه مالی»), so several old ids map to one path (D-718).
+model EntryPathLegacyKey {
+  legacyId    String              @id @map("legacy_id")
+  legacyName  String              @map("legacy_name")
+  entryPathId String              @map("entry_path_id") @db.Uuid
+  entryPath   AssignmentEntryPath @relation(fields: [entryPathId], references: [id], onDelete: Cascade)
+  jobFamilyId String?             @map("job_family_id") @db.Uuid
+  jobFamily   JobFamily?          @relation(fields: [jobFamilyId], references: [id], onDelete: Restrict)
+
+  @@index([entryPathId])
+  @@map("entry_path_legacy_keys")
+}
+
 // ───────────────────────────── 5.4 HR: person profiles ─────────────────────────────
 
 /// A person in the talent pipeline (not necessarily a system user). Vocabulary references use
 /// onDelete: Restrict (a used value must be deactivated, not deleted — D-304). Province/county
 /// replace the spec's target year/university (D-307).
 model PersonProfile {
-  id                  String                @id @default(uuid()) @db.Uuid
-  legacyId            String?               @unique @map("legacy_id")
-  firstName           String                @map("first_name")
-  lastName            String                @map("last_name")
-  mobile              String?
-  nationalId          String?               @unique @map("national_id")
-  age                 Int?
-  genderId            String?               @map("gender_id") @db.Uuid
-  gender              PersonVocabularyItem? @relation("PersonGender", fields: [genderId], references: [id], onDelete: Restrict)
-  maritalStatusId     String?               @map("marital_status_id") @db.Uuid
-  maritalStatus       PersonVocabularyItem? @relation("PersonMaritalStatus", fields: [maritalStatusId], references: [id], onDelete: Restrict)
-  contractTypeId      String?               @map("contract_type_id") @db.Uuid
-  contractType        PersonVocabularyItem? @relation("PersonContractType", fields: [contractTypeId], references: [id], onDelete: Restrict)
-  educationLevelId    String?               @map("education_level_id") @db.Uuid
-  educationLevel      PersonVocabularyItem? @relation("PersonEducationLevel", fields: [educationLevelId], references: [id], onDelete: Restrict)
-  fieldOfStudyId      String?               @map("field_of_study_id") @db.Uuid
-  fieldOfStudy        PersonVocabularyItem? @relation("PersonFieldOfStudy", fields: [fieldOfStudyId], references: [id], onDelete: Restrict)
-  universityId        String?               @map("university_id") @db.Uuid
-  university          PersonVocabularyItem? @relation("PersonUniversity", fields: [universityId], references: [id], onDelete: Restrict)
-  universityTypeId    String?               @map("university_type_id") @db.Uuid
-  universityType      PersonVocabularyItem? @relation("PersonUniversityType", fields: [universityTypeId], references: [id], onDelete: Restrict)
-  recruitmentMethodId String?               @map("recruitment_method_id") @db.Uuid
-  recruitmentMethod   PersonVocabularyItem? @relation("PersonRecruitmentMethod", fields: [recruitmentMethodId], references: [id], onDelete: Restrict)
-  provinceId          String?               @map("province_id") @db.Uuid
-  province            PersonVocabularyItem? @relation("PersonProvince", fields: [provinceId], references: [id], onDelete: Restrict)
-  countyId            String?               @map("county_id") @db.Uuid
-  county              PersonVocabularyItem? @relation("PersonCounty", fields: [countyId], references: [id], onDelete: Restrict)
+  id                   String                @id @default(uuid()) @db.Uuid
+  /// Stable record number («ردیف»): 1 = first profile ever registered; never reused.
+  rowNo                Int                   @unique @default(autoincrement()) @map("row_no")
+  legacyId             String?               @unique @map("legacy_id")
+  firstName            String                @map("first_name")
+  lastName             String                @map("last_name")
+  mobile               String?
+  nationalId           String?               @unique @map("national_id")
+  age                  Int?
+  genderId             String?               @map("gender_id") @db.Uuid
+  gender               PersonVocabularyItem? @relation("PersonGender", fields: [genderId], references: [id], onDelete: Restrict)
+  maritalStatusId      String?               @map("marital_status_id") @db.Uuid
+  maritalStatus        PersonVocabularyItem? @relation("PersonMaritalStatus", fields: [maritalStatusId], references: [id], onDelete: Restrict)
+  contractTypeId       String?               @map("contract_type_id") @db.Uuid
+  contractType         PersonVocabularyItem? @relation("PersonContractType", fields: [contractTypeId], references: [id], onDelete: Restrict)
+  educationLevelId     String?               @map("education_level_id") @db.Uuid
+  educationLevel       PersonVocabularyItem? @relation("PersonEducationLevel", fields: [educationLevelId], references: [id], onDelete: Restrict)
+  fieldOfStudyId       String?               @map("field_of_study_id") @db.Uuid
+  fieldOfStudy         PersonVocabularyItem? @relation("PersonFieldOfStudy", fields: [fieldOfStudyId], references: [id], onDelete: Restrict)
+  universityId         String?               @map("university_id") @db.Uuid
+  university           PersonVocabularyItem? @relation("PersonUniversity", fields: [universityId], references: [id], onDelete: Restrict)
+  universityTypeId     String?               @map("university_type_id") @db.Uuid
+  universityType       PersonVocabularyItem? @relation("PersonUniversityType", fields: [universityTypeId], references: [id], onDelete: Restrict)
+  recruitmentMethodId  String?               @map("recruitment_method_id") @db.Uuid
+  recruitmentMethod    PersonVocabularyItem? @relation("PersonRecruitmentMethod", fields: [recruitmentMethodId], references: [id], onDelete: Restrict)
+  provinceId           String?               @map("province_id") @db.Uuid
+  province             PersonVocabularyItem? @relation("PersonProvince", fields: [provinceId], references: [id], onDelete: Restrict)
+  countyId             String?               @map("county_id") @db.Uuid
+  county               PersonVocabularyItem? @relation("PersonCounty", fields: [countyId], references: [id], onDelete: Restrict)
   /// Free-text work history («سابقه»).
-  tenureNote          String?               @map("tenure_note")
+  tenureNote           String?               @map("tenure_note")
   /// employed | unemployed | on_leave | retired | other (modules/people/constants.ts)
-  employmentStatus    String                @default("employed") @map("employment_status")
-  photoId             String?               @map("photo_id") @db.Uuid
-  photo               UploadArtifact?       @relation("PersonPhoto", fields: [photoId], references: [id], onDelete: SetNull)
-  resumeId            String?               @map("resume_id") @db.Uuid
-  resume              UploadArtifact?       @relation("PersonResume", fields: [resumeId], references: [id], onDelete: SetNull)
-  isActive            Boolean               @default(true) @map("is_active")
-  createdAt           DateTime              @default(now()) @map("created_at")
-  updatedAt           DateTime              @updatedAt @map("updated_at")
+  employmentStatus     String                @default("employed") @map("employment_status")
+  photoId              String?               @map("photo_id") @db.Uuid
+  photo                UploadArtifact?       @relation("PersonPhoto", fields: [photoId], references: [id], onDelete: SetNull)
+  resumeId             String?               @map("resume_id") @db.Uuid
+  resume               UploadArtifact?       @relation("PersonResume", fields: [resumeId], references: [id], onDelete: SetNull)
+  isActive             Boolean               @default(true) @map("is_active")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+  assignments          PersonJobAssignment[]
+  assessor             Assessor?
+  assessmentCandidates AssessmentCandidate[]
+  events               PersonEvent[]
+
+  learningEnrollments LearningEnrollment[]
+  certificates        ProfessionalCertificate[]
+  coreMemberships     CoreMembership[]
+  coreAttendance      CoreProgramAttendee[]
+  coreProposals       CoreProposalAuthor[]
+  successions         SuccessionCandidate[]
 
   @@index([lastName, firstName])
   @@index([isActive, employmentStatus])
@@ -276,4 +359,1217 @@ model PersonProfile {
   @@index([provinceId])
   @@index([countyId])
   @@map("person_profiles")
+}
+
+// ───────────────────────────── 5.2 Organisation & job catalogue ─────────────────────────────
+// «Where» is one tree of typed units; «what» is a foundation-wide catalogue (job family × level →
+// job title); a work post («صندلی») joins one unit with one title. See D-701..D-706.
+
+/// A node of the organisation tree: holding, company, division, department or unit.
+/// `kind` and the allowed parent kinds live in modules/org/kinds.ts.
+model OrgUnit {
+  id                   String                @id @default(uuid()) @db.Uuid
+  legacyId             String?               @unique @map("legacy_id")
+  parentId             String?               @map("parent_id") @db.Uuid
+  parent               OrgUnit?              @relation("OrgUnitTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children             OrgUnit[]             @relation("OrgUnitTree")
+  kind                 String
+  name                 String
+  shortName            String?               @map("short_name")
+  code                 String?               @unique
+  /// Holdings: «صنعت» (free text), «حوزه» (national | international), «نوع» (centralized | decentralized).
+  industry             String?
+  domain               String?
+  operatingModel       String?               @map("operating_model")
+  /// Companies: province (person-vocabulary item of kind «province»).
+  provinceId           String?               @map("province_id") @db.Uuid
+  province             PersonVocabularyItem? @relation("OrgUnitProvince", fields: [provinceId], references: [id], onDelete: Restrict)
+  sortOrder            Int                   @default(0) @map("sort_order")
+  isActive             Boolean               @default(true) @map("is_active")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+  posts                WorkPost[]
+  candidateTargets     AssessmentCandidate[] @relation("CandidateTargetUnit")
+  candidateNominations AssessmentCandidate[] @relation("CandidateNominatingUnit")
+  learningTargets      LearningPlanTarget[]
+  successionRequests   SuccessionNeed[]      @relation("SuccessionRequestingUnit")
+
+  @@unique([parentId, name])
+  @@index([provinceId])
+  @@index([parentId, sortOrder])
+  @@index([kind])
+  @@map("org_units")
+}
+
+/// Job family («گروه شغلی», bylaws 3-1): professions of the same nature across the foundation.
+model JobFamily {
+  id                  String                    @id @default(uuid()) @db.Uuid
+  legacyId            String?                   @unique @map("legacy_id")
+  name                String                    @unique
+  description         String?
+  sortOrder           Int                       @default(0) @map("sort_order")
+  isActive            Boolean                   @default(true) @map("is_active")
+  createdAt           DateTime                  @default(now()) @map("created_at")
+  updatedAt           DateTime                  @updatedAt @map("updated_at")
+  titles              JobTitle[]
+  entryPaths          EntryPathJobFamily[]
+  legacyEntryPathKeys EntryPathLegacyKey[]
+  competencyModels    CompetencyModel[]
+  learningCourses     LearningCourseFamily[]
+  learningPaths       LearningPath[]
+  decisions           GovernanceDecision[]
+  certificates        ProfessionalCertificate[]
+  cores               ExpertCore[]
+
+  @@map("job_families")
+}
+
+/// Foundation-wide job title («عنوان شغل»), e.g. «مدیر مالی». `level` is the fixed management
+/// scale (1 ارشد · 2 میانی · 3 پایه · 4 کارشناسی/غیرمدیریتی — modules/jobs/levels.ts).
+model JobTitle {
+  id                   String                @id @default(uuid()) @db.Uuid
+  legacyId             String?               @unique @map("legacy_id")
+  name                 String                @unique
+  familyId             String                @map("family_id") @db.Uuid
+  family               JobFamily             @relation(fields: [familyId], references: [id], onDelete: Restrict)
+  level                Int
+  description          String?
+  /// «شرایط احراز» as free text (education, fields, certificates…).
+  requirements         String?
+  minExperienceYears   Int?                  @map("min_experience_years")
+  sortOrder            Int                   @default(0) @map("sort_order")
+  isActive             Boolean               @default(true) @map("is_active")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+  posts                WorkPost[]
+  assessmentCandidates AssessmentCandidate[]
+
+  @@index([familyId, level])
+  @@map("job_titles")
+}
+
+/// A seat («پست / صندلی»): one job title in one org unit, with a capacity (number of chairs).
+model WorkPost {
+  id         String   @id @default(uuid()) @db.Uuid
+  legacyId   String?  @unique @map("legacy_id")
+  orgUnitId  String   @map("org_unit_id") @db.Uuid
+  orgUnit    OrgUnit  @relation(fields: [orgUnitId], references: [id], onDelete: Restrict)
+  jobTitleId String   @map("job_title_id") @db.Uuid
+  jobTitle   JobTitle @relation(fields: [jobTitleId], references: [id], onDelete: Restrict)
+  code       String?  @unique
+  capacity   Int      @default(1)
+  /// «سمت هدف» (bylaws 3-3): appointment needs the centre's approval; basis of succession plans.
+  isTarget   Boolean  @default(false) @map("is_target")
+  notes      String?
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  assignments PersonJobAssignment[]
+  successions SuccessionNeed[]
+
+  @@unique([orgUnitId, jobTitleId])
+  @@index([jobTitleId])
+  @@map("work_posts")
+}
+
+// ───────────────────────────── 5.4 HR: person ↔ post assignments ─────────────────────────────
+
+/// A person sitting on a work post for a period («اتصال فرد و شغل»). History is kept:
+/// `effectiveTo` null = current. Dates are calendar days (D-008). Rules (D-709..D-711) live in
+/// modules/assignments/service.ts: one primary seat per person at a time, capacity, no overlap.
+model PersonJobAssignment {
+  id             String                @id @default(uuid()) @db.Uuid
+  legacyId       String?               @unique @map("legacy_id")
+  personId       String                @map("person_id") @db.Uuid
+  person         PersonProfile         @relation(fields: [personId], references: [id], onDelete: Restrict)
+  workPostId     String                @map("work_post_id") @db.Uuid
+  workPost       WorkPost              @relation(fields: [workPostId], references: [id], onDelete: Restrict)
+  entryPathId    String?               @map("entry_path_id") @db.Uuid
+  entryPath      AssignmentEntryPath?  @relation(fields: [entryPathId], references: [id], onDelete: Restrict)
+  /// The person's main seat («سمت اصلی»); concurrent roles (e.g. board seats) are not primary.
+  isPrimary      Boolean               @default(true) @map("is_primary")
+  effectiveFrom  DateTime              @map("effective_from") @db.Date
+  effectiveTo    DateTime?             @map("effective_to") @db.Date
+  /// Bylaws 3-3: appointment to a target post needs the centre's approval.
+  centerApproved Boolean               @default(false) @map("center_approved")
+  notes          String?
+  createdAt      DateTime              @default(now()) @map("created_at")
+  updatedAt      DateTime              @updatedAt @map("updated_at")
+  successions    SuccessionCandidate[]
+
+  @@index([personId, effectiveFrom])
+  @@index([workPostId, effectiveTo])
+  @@index([entryPathId])
+  @@map("person_job_assignments")
+}
+
+// ───────────────────────────── 5.5 Competencies (phase 6a) ─────────────────────────────
+
+/// Reusable rating scale («مقیاس سطح‌بندی»): ordered levels with 0..100 score bands, so levels
+/// are not repeated on every competency (D-801). At most one scale is the default (service).
+model RatingScale {
+  id           String             @id @default(uuid()) @db.Uuid
+  name         String             @unique
+  description  String?
+  isDefault    Boolean            @default(false) @map("is_default")
+  isActive     Boolean            @default(true) @map("is_active")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  levels       RatingScaleLevel[]
+  competencies Competency[]
+
+  @@map("rating_scales")
+}
+
+/// One band of a scale; `sortOrder` 1 = lowest. A band covers [minScore, next band's minScore);
+/// the lowest band starts at 0, so every 0..100 score has exactly one level (D-801).
+model RatingScaleLevel {
+  id        String      @id @default(uuid()) @db.Uuid
+  scaleId   String      @map("scale_id") @db.Uuid
+  scale     RatingScale @relation(fields: [scaleId], references: [id], onDelete: Cascade)
+  title     String
+  sortOrder Int         @map("sort_order")
+  minScore  Int         @map("min_score")
+
+  @@unique([scaleId, sortOrder])
+  @@unique([scaleId, minScore])
+  @@map("rating_scale_levels")
+}
+
+/// Foundation-wide competency. `category` and `scoring` are fixed code scales
+/// (modules/competencies/categories.ts, D-802); expected levels live on competency models (6b).
+model Competency {
+  id            String                         @id @default(uuid()) @db.Uuid
+  legacyId      String?                        @unique @map("legacy_id")
+  name          String                         @unique
+  code          String?                        @unique
+  /// general | specialized | organizational | psychological | org_context
+  category      String
+  /// scored | gate | descriptive
+  scoring       String                         @default("scored")
+  /// null = the default scale.
+  scaleId       String?                        @map("scale_id") @db.Uuid
+  scale         RatingScale?                   @relation(fields: [scaleId], references: [id], onDelete: Restrict)
+  description   String?
+  sortOrder     Int                            @default(0) @map("sort_order")
+  isActive      Boolean                        @default(true) @map("is_active")
+  createdAt     DateTime                       @default(now()) @map("created_at")
+  updatedAt     DateTime                       @updatedAt @map("updated_at")
+  indicators    CompetencyIndicator[]
+  modelItems    CompetencyModelItem[]
+  toolLinks     AssessmentToolCompetency[]
+  courseLinks   LearningCourseCompetency[]
+  exerciseLinks AssessmentExerciseCompetency[]
+  ratings       AssessmentRating[]
+  profileItems  AssessmentProfileItem[]
+
+  @@index([category, sortOrder])
+  @@index([scaleId])
+  @@map("competencies")
+}
+
+/// Behavioural indicator («شاخص رفتاری») shown to assessors while rating.
+model CompetencyIndicator {
+  id           String     @id @default(uuid()) @db.Uuid
+  competencyId String     @map("competency_id") @db.Uuid
+  competency   Competency @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+  text         String
+  sortOrder    Int        @map("sort_order")
+
+  @@index([competencyId, sortOrder])
+  @@map("competency_indicators")
+}
+
+/// «مدل شایستگی»: the expected score of each competency for a job family × management levels,
+/// optionally specific to one entry path (D-705, D-716, D-804). Versioned: only drafts are edited;
+/// an approved version is frozen (assessment results snapshot it) and a change is a new version
+/// of the same lineage. Which model applies to a seat is resolved in modules/competency-models.
+model CompetencyModel {
+  id          String                @id @default(uuid()) @db.Uuid
+  /// Shared by every version of the same model (= the first version's id).
+  lineageId   String                @map("lineage_id") @db.Uuid
+  version     Int                   @default(1)
+  name        String
+  /// null = every job family.
+  familyId    String?               @map("family_id") @db.Uuid
+  family      JobFamily?            @relation(fields: [familyId], references: [id], onDelete: Restrict)
+  /// Management levels 1..4; empty = every level.
+  levels      Int[]                 @default([])
+  /// null = the general model; set = this entry path's own expectations.
+  entryPathId String?               @map("entry_path_id") @db.Uuid
+  entryPath   AssignmentEntryPath?  @relation(fields: [entryPathId], references: [id], onDelete: Restrict)
+  /// draft | approved | archived
+  status      String                @default("draft")
+  approvedAt  DateTime?             @map("approved_at") @db.Date
+  /// Approving body / resolution number (e.g. «مصوبه‌ی کمیته‌ی عالی گروه مالی، شماره …»).
+  approvalRef String?               @map("approval_ref")
+  description String?
+  createdAt   DateTime              @default(now()) @map("created_at")
+  updatedAt   DateTime              @updatedAt @map("updated_at")
+  items       CompetencyModelItem[]
+  candidates  AssessmentCandidate[]
+
+  @@unique([lineageId, version])
+  @@index([status, familyId])
+  @@index([entryPathId])
+  @@map("competency_models")
+}
+
+/// One competency of a model with its expected 0..100 score (null for gate/descriptive ones).
+model CompetencyModelItem {
+  id            String          @id @default(uuid()) @db.Uuid
+  modelId       String          @map("model_id") @db.Uuid
+  model         CompetencyModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  competencyId  String          @map("competency_id") @db.Uuid
+  competency    Competency      @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+  expectedScore Int?            @map("expected_score")
+  /// Relative weight inside its category when averaging (1..10).
+  weight        Int             @default(1)
+  isRequired    Boolean         @default(true) @map("is_required")
+  sortOrder     Int             @map("sort_order")
+
+  @@unique([modelId, competencyId])
+  @@index([competencyId])
+  @@map("competency_model_items")
+}
+
+// ───────────────────────────── 5.6 Assessment centre (phase 7) ─────────────────────────────
+
+/// Assessor bank («بانک ارزیابان»), internal or external. `userId` lets the assessor sign in to
+/// the assessor panel; `personId` links a foundation employee's profile (D-806).
+model Assessor {
+  id              String                        @id @default(uuid()) @db.Uuid
+  legacyId        String?                       @unique @map("legacy_id")
+  firstName       String                        @map("first_name")
+  lastName        String                        @map("last_name")
+  mobile          String?                       @unique
+  isExternal      Boolean                       @default(false) @map("is_external")
+  organization    String?
+  /// Competency categories the assessor may rate (modules/competencies/categories.ts).
+  expertise       String[]                      @default([])
+  /// Psychology assessors need the psychology working group approval (bylaws).
+  psychApprovedAt DateTime?                     @map("psych_approved_at") @db.Date
+  userId          String?                       @unique @map("user_id") @db.Uuid
+  user            User?                         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  personId        String?                       @unique @map("person_id") @db.Uuid
+  person          PersonProfile?                @relation(fields: [personId], references: [id], onDelete: SetNull)
+  notes           String?
+  isActive        Boolean                       @default(true) @map("is_active")
+  createdAt       DateTime                      @default(now()) @map("created_at")
+  updatedAt       DateTime                      @updatedAt @map("updated_at")
+  centers         AssessmentCenterAssessor[]
+  candidates      AssessmentCandidateAssessor[]
+  reviews         CenterReview[]
+  ratings         AssessmentRating[]
+
+  @@index([isActive, lastName])
+  @@map("assessors")
+}
+
+/// Tool / exercise bank («بانک ابزار و تمرین»): interview, test, case study, in-basket, …
+model AssessmentTool {
+  id              String                     @id @default(uuid()) @db.Uuid
+  legacyId        String?                    @unique @map("legacy_id")
+  name            String                     @unique
+  /// modules/assessment-tools/kinds.ts
+  method          String
+  /// individual | interactive | group
+  format          String                     @default("individual")
+  /// simple | challenging
+  difficulty      String                     @default("simple")
+  durationMinutes Int?                       @map("duration_minutes")
+  description     String?
+  sortOrder       Int                        @default(0) @map("sort_order")
+  isActive        Boolean                    @default(true) @map("is_active")
+  createdAt       DateTime                   @default(now()) @map("created_at")
+  updatedAt       DateTime                   @updatedAt @map("updated_at")
+  competencies    AssessmentToolCompetency[]
+  exercises       AssessmentCenterExercise[]
+  issues          CenterReviewToolIssue[]
+
+  @@index([method])
+  @@map("assessment_tools")
+}
+
+/// Competencies a tool is designed to observe (default for its exercises).
+model AssessmentToolCompetency {
+  toolId       String         @map("tool_id") @db.Uuid
+  tool         AssessmentTool @relation(fields: [toolId], references: [id], onDelete: Cascade)
+  competencyId String         @map("competency_id") @db.Uuid
+  competency   Competency     @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+
+  @@id([toolId, competencyId])
+  @@index([competencyId])
+  @@map("assessment_tool_competencies")
+}
+
+/// One run of an assessment centre («اجرای کانون»), e.g. «کانون انتصابات مدیریتی ۱» (D-807).
+model AssessmentCenter {
+  id               String                     @id @default(uuid()) @db.Uuid
+  legacyId         String?                    @unique @map("legacy_id")
+  code             String                     @unique
+  title            String
+  entryPathId      String                     @map("entry_path_id") @db.Uuid
+  entryPath        AssignmentEntryPath        @relation(fields: [entryPathId], references: [id], onDelete: Restrict)
+  executor         String?
+  venue            String?
+  startDate        DateTime?                  @map("start_date") @db.Date
+  endDate          DateTime?                  @map("end_date") @db.Date
+  /// planned | running | integration | closed | cancelled
+  status           String                     @default("planned")
+  cancelReason     String?                    @map("cancel_reason")
+  /// Final result = centerWeight% of the centre score + psychologyWeight% of the psychology score.
+  centerWeight     Int                        @default(60) @map("center_weight")
+  psychologyWeight Int                        @default(40) @map("psychology_weight")
+  description      String?
+  createdAt        DateTime                   @default(now()) @map("created_at")
+  updatedAt        DateTime                   @updatedAt @map("updated_at")
+  team             AssessmentCenterAssessor[]
+  exercises        AssessmentCenterExercise[]
+  candidates       AssessmentCandidate[]
+  reviews          CenterReview[]
+
+  @@index([status, startDate])
+  @@index([entryPathId])
+  @@map("assessment_centers")
+}
+
+/// Assessor on a centre team with a role (lead, assessor, psychologist, observer, …).
+model AssessmentCenterAssessor {
+  centerId   String           @map("center_id") @db.Uuid
+  center     AssessmentCenter @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  assessorId String           @map("assessor_id") @db.Uuid
+  assessor   Assessor         @relation(fields: [assessorId], references: [id], onDelete: Restrict)
+  role       String           @default("assessor")
+  sortOrder  Int              @map("sort_order")
+
+  @@id([centerId, assessorId])
+  @@index([assessorId])
+  @@map("assessment_center_assessors")
+}
+
+/// A tool used in a centre, with the competencies observed in it (exercise × competency matrix).
+model AssessmentCenterExercise {
+  id           String                         @id @default(uuid()) @db.Uuid
+  centerId     String                         @map("center_id") @db.Uuid
+  center       AssessmentCenter               @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  toolId       String                         @map("tool_id") @db.Uuid
+  tool         AssessmentTool                 @relation(fields: [toolId], references: [id], onDelete: Restrict)
+  sessionDate  DateTime?                      @map("session_date") @db.Date
+  note         String?
+  sortOrder    Int                            @map("sort_order")
+  competencies AssessmentExerciseCompetency[]
+  ratings      AssessmentRating[]
+
+  @@unique([centerId, toolId])
+  @@map("assessment_center_exercises")
+}
+
+model AssessmentExerciseCompetency {
+  exerciseId   String                   @map("exercise_id") @db.Uuid
+  exercise     AssessmentCenterExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  competencyId String                   @map("competency_id") @db.Uuid
+  competency   Competency               @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+
+  @@id([exerciseId, competencyId])
+  @@index([competencyId])
+  @@map("assessment_exercise_competencies")
+}
+
+/// A person nominated to a centre for a target job (D-808). `competencyModelId` is the model
+/// resolved for the target at nomination: a snapshot that later model versions do not change.
+model AssessmentCandidate {
+  id                   String                        @id @default(uuid()) @db.Uuid
+  legacyId             String?                       @unique @map("legacy_id")
+  centerId             String                        @map("center_id") @db.Uuid
+  center               AssessmentCenter              @relation(fields: [centerId], references: [id], onDelete: Restrict)
+  personId             String                        @map("person_id") @db.Uuid
+  person               PersonProfile                 @relation(fields: [personId], references: [id], onDelete: Restrict)
+  targetJobTitleId     String                        @map("target_job_title_id") @db.Uuid
+  targetJobTitle       JobTitle                      @relation(fields: [targetJobTitleId], references: [id], onDelete: Restrict)
+  /// Where the target seat is (optional).
+  targetUnitId         String?                       @map("target_unit_id") @db.Uuid
+  targetUnit           OrgUnit?                      @relation("CandidateTargetUnit", fields: [targetUnitId], references: [id], onDelete: Restrict)
+  /// The holding / company that nominated the person.
+  nominatingUnitId     String?                       @map("nominating_unit_id") @db.Uuid
+  nominatingUnit       OrgUnit?                      @relation("CandidateNominatingUnit", fields: [nominatingUnitId], references: [id], onDelete: Restrict)
+  nominationLetterNo   String?                       @map("nomination_letter_no")
+  nominationLetterDate DateTime?                     @map("nomination_letter_date") @db.Date
+  competencyModelId    String?                       @map("competency_model_id") @db.Uuid
+  competencyModel      CompetencyModel?              @relation(fields: [competencyModelId], references: [id], onDelete: Restrict)
+  /// nominated | invited | present | absent | withdrawn | assessed | finalized
+  /// Results of the integration session (D-811); computed scores are stored at finalization.
+  centerScore          Decimal?                      @map("center_score") @db.Decimal(5, 2)
+  psychologyScore      Decimal?                      @map("psychology_score") @db.Decimal(5, 2)
+  finalScore           Decimal?                      @map("final_score") @db.Decimal(5, 2)
+  developabilityScore  Int?                          @map("developability_score")
+  gatePassed           Boolean?                      @map("gate_passed")
+  /// appoint | conditional | develop | reject
+  recommendation       String?
+  growthCenterOpinion  String?                       @map("growth_center_opinion")
+  centerExpertOpinion  String?                       @map("center_expert_opinion")
+  strengths            String?
+  developmentAreas     String?                       @map("development_areas")
+  /// «کارنامه‌ی تفصیلی»: the narrative report (Word/PDF), attachable even after finalization (D-818).
+  detailedReportFileId String?                       @unique @map("detailed_report_file_id") @db.Uuid
+  detailedReport       UploadArtifact?               @relation("CandidateDetailedReport", fields: [detailedReportFileId], references: [id], onDelete: SetNull)
+  detailedReportAt     DateTime?                     @map("detailed_report_at")
+  finalizedAt          DateTime?                     @map("finalized_at")
+  finalizedById        String?                       @map("finalized_by_id") @db.Uuid
+  finalizedBy          User?                         @relation("CandidateFinalizedBy", fields: [finalizedById], references: [id], onDelete: SetNull)
+  status               String                        @default("nominated")
+  note                 String?
+  createdAt            DateTime                      @default(now()) @map("created_at")
+  updatedAt            DateTime                      @updatedAt @map("updated_at")
+  assessors            AssessmentCandidateAssessor[]
+  reviews              CenterReview[]
+  ratings              AssessmentRating[]
+  profile              AssessmentProfileItem[]
+  certificates         ProfessionalCertificate[]
+
+  @@unique([centerId, personId])
+  @@index([personId])
+  @@map("assessment_candidates")
+}
+
+/// Assessor assigned to a candidate, with the conflict-of-interest declaration (bylaws: an
+/// assessor must not know the person). A declared conflict keeps the assessor off that person.
+model AssessmentCandidateAssessor {
+  candidateId  String              @map("candidate_id") @db.Uuid
+  candidate    AssessmentCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  assessorId   String              @map("assessor_id") @db.Uuid
+  assessor     Assessor            @relation(fields: [assessorId], references: [id], onDelete: Restrict)
+  /// true = the assessor declared prior acquaintance with the person.
+  hasConflict  Boolean             @default(false) @map("has_conflict")
+  conflictNote String?             @map("conflict_note")
+
+  @@id([candidateId, assessorId])
+  @@index([assessorId])
+  @@map("assessment_candidate_assessors")
+}
+
+/// Quality criterion of a centre («ارزیابی کیفیت کانون»), scored 0..maxScore (D-809).
+model CenterReviewCriterion {
+  id          String              @id @default(uuid()) @db.Uuid
+  title       String              @unique
+  description String?
+  maxScore    Int                 @default(10) @map("max_score")
+  /// Respondent types that answer it: observer | assessor | candidate (empty = all).
+  respondents String[]            @default([])
+  sortOrder   Int                 @default(0) @map("sort_order")
+  isActive    Boolean             @default(true) @map("is_active")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+  scores      CenterReviewScore[]
+
+  @@map("center_review_criteria")
+}
+
+/// One filled quality form of a centre, by an observer, a team assessor or a candidate.
+model CenterReview {
+  id             String                  @id @default(uuid()) @db.Uuid
+  centerId       String                  @map("center_id") @db.Uuid
+  center         AssessmentCenter        @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  /// observer | assessor | candidate
+  respondentType String                  @map("respondent_type")
+  assessorId     String?                 @map("assessor_id") @db.Uuid
+  assessor       Assessor?               @relation(fields: [assessorId], references: [id], onDelete: Restrict)
+  candidateId    String?                 @map("candidate_id") @db.Uuid
+  candidate      AssessmentCandidate?    @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  /// Observer / auditor name (others come from the linked record).
+  respondentName String?                 @map("respondent_name")
+  reviewedAt     DateTime                @map("reviewed_at") @db.Date
+  comment        String?
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+  scores         CenterReviewScore[]
+  toolIssues     CenterReviewToolIssue[]
+
+  @@index([centerId])
+  @@map("center_reviews")
+}
+
+model CenterReviewScore {
+  reviewId    String                @map("review_id") @db.Uuid
+  review      CenterReview          @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  criterionId String                @map("criterion_id") @db.Uuid
+  criterion   CenterReviewCriterion @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+  score       Int
+
+  @@id([reviewId, criterionId])
+  @@index([criterionId])
+  @@map("center_review_scores")
+}
+
+/// A shortcoming of a tool noticed while running the centre (bylaws: logged for tool revision).
+model CenterReviewToolIssue {
+  id          String          @id @default(uuid()) @db.Uuid
+  reviewId    String          @map("review_id") @db.Uuid
+  review      CenterReview    @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  toolId      String?         @map("tool_id") @db.Uuid
+  tool        AssessmentTool? @relation(fields: [toolId], references: [id], onDelete: Restrict)
+  description String
+  sortOrder   Int             @map("sort_order")
+
+  @@index([reviewId])
+  @@index([toolId])
+  @@map("center_review_tool_issues")
+}
+
+/// Raw rating («نمره‌ی خام») of one assessor for one candidate, exercise and competency (D-810).
+/// Scored competencies carry `score`, gate ones `passed`; `evidence` is the observed behaviour.
+model AssessmentRating {
+  id           String                   @id @default(uuid()) @db.Uuid
+  candidateId  String                   @map("candidate_id") @db.Uuid
+  candidate    AssessmentCandidate      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  assessorId   String                   @map("assessor_id") @db.Uuid
+  assessor     Assessor                 @relation(fields: [assessorId], references: [id], onDelete: Restrict)
+  exerciseId   String                   @map("exercise_id") @db.Uuid
+  exercise     AssessmentCenterExercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  competencyId String                   @map("competency_id") @db.Uuid
+  competency   Competency               @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+  score        Int?
+  passed       Boolean?
+  evidence     String?
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  updatedAt    DateTime                 @updatedAt @map("updated_at")
+
+  @@unique([candidateId, assessorId, exerciseId, competencyId])
+  @@index([assessorId])
+  @@index([exerciseId])
+  @@index([competencyId])
+  @@map("assessment_ratings")
+}
+
+/// Competency profile («نیم‌رخ شایستگی») of a candidate: the consensus of the integration
+/// session per competency, with the expected score copied from the model snapshot (D-811).
+model AssessmentProfileItem {
+  candidateId    String              @map("candidate_id") @db.Uuid
+  candidate      AssessmentCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  competencyId   String              @map("competency_id") @db.Uuid
+  competency     Competency          @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+  consensusScore Int?                @map("consensus_score")
+  passed         Boolean?
+  expectedScore  Int?                @map("expected_score")
+  note           String?
+
+  @@id([candidateId, competencyId])
+  @@index([competencyId])
+  @@map("assessment_profile_items")
+}
+
+// ───────────────────────────── Report card: person timeline (phase 7e) ─────────────────────────────
+
+/// One event on a person’s report card («کارنامه»), written by the module where it happens
+/// (D-812). `kind` is a fixed code scale (modules/person-events/kinds.ts); `refType`/`refId`
+/// point at the source record; confidential events show only a neutral summary to readers
+/// without assessment access.
+model PersonEvent {
+  id           String        @id @default(uuid()) @db.Uuid
+  personId     String        @map("person_id") @db.Uuid
+  person       PersonProfile @relation(fields: [personId], references: [id], onDelete: Cascade)
+  kind         String
+  occurredAt   DateTime      @map("occurred_at") @db.Date
+  title        String
+  detail       String?
+  refType      String?       @map("ref_type")
+  refId        String?       @map("ref_id") @db.Uuid
+  confidential Boolean       @default(false)
+  actorId      String?       @map("actor_id") @db.Uuid
+  actor        User?         @relation("PersonEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  @@index([personId, occurredAt])
+  @@index([refType, refId])
+  @@map("person_events")
+}
+
+// ───────────────────────────── 5.7 Learning: course catalogue (phase 8a) ─────────────────────────────
+
+/// A course in the catalogue («دوره‌ی آموزشی»), independent of when it runs (runs: 8b). Its target
+/// competencies drive gap-based recommendations (8c); audience = job families × levels (D-901).
+/// `learningType` / `delivery` are fixed code scales (modules/learning-courses/kinds.ts).
+model LearningCourse {
+  id                 String                     @id @default(uuid()) @db.Uuid
+  legacyId           String?                    @unique @map("legacy_id")
+  title              String                     @unique
+  code               String?                    @unique
+  /// formal | experiential | interactive | feedback
+  learningType       String                     @map("learning_type")
+  /// in_person | online | offline | blended
+  delivery           String
+  durationHours      Decimal                    @map("duration_hours") @db.Decimal(6, 1)
+  provider           String?
+  instructor         String?
+  description        String?
+  syllabus           String?
+  passThreshold      Int                        @default(60) @map("pass_threshold")
+  /// Target management levels (1..4); empty = every level.
+  levels             Int[]                      @default([])
+  syllabusFileId     String?                    @map("syllabus_file_id") @db.Uuid
+  syllabusFile       UploadArtifact?            @relation("LearningCourseSyllabus", fields: [syllabusFileId], references: [id], onDelete: SetNull)
+  /// Course id in the SpotPlayer panel (offline courses; for automatic licences later).
+  spotPlayerCourseId String?                    @map("spotplayer_course_id")
+  sortOrder          Int                        @default(0) @map("sort_order")
+  isActive           Boolean                    @default(true) @map("is_active")
+  createdAt          DateTime                   @default(now()) @map("created_at")
+  updatedAt          DateTime                   @updatedAt @map("updated_at")
+  competencies       LearningCourseCompetency[]
+  criteria           LearningCourseCriterion[]
+  families           LearningCourseFamily[]
+  links              LearningCourseLink[]
+  runs               LearningRun[]
+  pathSteps          LearningPathStep[]
+  planItems          LearningPlanItem[]
+
+  @@index([isActive, sortOrder])
+  @@index([syllabusFileId])
+  @@map("learning_courses")
+}
+
+/// A competency a course develops, up to `targetScore` (0..100 on the competency's scale; null =
+/// no stated level). `weight` 1..10 ranks the course among others for the same gap.
+model LearningCourseCompetency {
+  courseId     String         @map("course_id") @db.Uuid
+  course       LearningCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  competencyId String         @map("competency_id") @db.Uuid
+  competency   Competency     @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+  targetScore  Int?           @map("target_score")
+  weight       Int            @default(1)
+
+  @@id([courseId, competencyId])
+  @@index([competencyId])
+  @@map("learning_course_competencies")
+}
+
+/// Evaluation criterion of a course (Likert 1..5 per participant, weighted — SPEC rule 5).
+/// `source` = attendance marks the one criterion filled from attendance in runs (8b).
+model LearningCourseCriterion {
+  id        String         @id @default(uuid()) @db.Uuid
+  courseId  String         @map("course_id") @db.Uuid
+  course    LearningCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  label     String
+  weight    Int
+  /// manual | attendance
+  source    String         @default("manual")
+  sortOrder Int            @map("sort_order")
+
+  @@unique([courseId, sortOrder])
+  @@map("learning_course_criteria")
+}
+
+/// Target job families of a course (none = every family).
+model LearningCourseFamily {
+  courseId    String         @map("course_id") @db.Uuid
+  course      LearningCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  jobFamilyId String         @map("job_family_id") @db.Uuid
+  jobFamily   JobFamily      @relation(fields: [jobFamilyId], references: [id], onDelete: Restrict)
+
+  @@id([courseId, jobFamilyId])
+  @@index([jobFamilyId])
+  @@map("learning_course_families")
+}
+
+/// External resource of a course (intro video, reading, course page).
+model LearningCourseLink {
+  id        String         @id @default(uuid()) @db.Uuid
+  courseId  String         @map("course_id") @db.Uuid
+  course    LearningCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  url       String
+  sortOrder Int            @map("sort_order")
+
+  @@unique([courseId, sortOrder])
+  @@map("learning_course_links")
+}
+
+// ───────────────────────────── 5.7 Learning: runs, sessions, enrollments (phase 8b) ─────────────────────────────
+
+/// One run of a catalogue course («اجرای دوره» / کلاس) with dates, place and participants (D-904).
+/// `criteria` is a snapshot of the course's evaluation criteria taken when the run is created
+/// ([{ key, label, weight, source }]), so later course edits never change a run's scores.
+/// `finishedAt` set = results are final (statuses passed/failed, report-card events).
+model LearningRun {
+  id           String               @id @default(uuid()) @db.Uuid
+  legacyId     String?              @unique @map("legacy_id")
+  courseId     String               @map("course_id") @db.Uuid
+  course       LearningCourse       @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  code         String?              @unique
+  title        String
+  /// Programme of kind «توسعه و یادگیری» (D-714), optional.
+  entryPathId  String?              @map("entry_path_id") @db.Uuid
+  entryPath    AssignmentEntryPath? @relation(fields: [entryPathId], references: [id], onDelete: Restrict)
+  /// in_person | online | offline | blended (defaults to the course's).
+  delivery     String
+  startDate    DateTime?            @map("start_date") @db.Date
+  endDate      DateTime?            @map("end_date") @db.Date
+  instructor   String?
+  location     String?
+  onlineUrl    String?              @map("online_url")
+  capacity     Int?
+  /// planned | enrolling | running | finished | cancelled
+  status       String               @default("planned")
+  cancelReason String?              @map("cancel_reason")
+  note         String?
+  criteria     Json
+  /// Row of the annual plan this run fulfils (D-911).
+  planItemId   String?              @map("plan_item_id") @db.Uuid
+  planItem     LearningPlanItem?    @relation(fields: [planItemId], references: [id], onDelete: SetNull)
+  /// Actual cost in rials.
+  cost         Decimal?             @db.Decimal(16, 0)
+  finishedAt   DateTime?            @map("finished_at")
+  finishedById String?              @map("finished_by_id") @db.Uuid
+  finishedBy   User?                @relation("LearningRunFinishedBy", fields: [finishedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+  sessions     LearningSession[]
+  enrollments  LearningEnrollment[]
+
+  @@unique([courseId, title])
+  @@index([status, startDate])
+  @@index([entryPathId])
+  @@index([planItemId])
+  @@map("learning_runs")
+}
+
+/// A class meeting of a run; attendance is taken per session.
+model LearningSession {
+  id          String               @id @default(uuid()) @db.Uuid
+  runId       String               @map("run_id") @db.Uuid
+  run         LearningRun          @relation(fields: [runId], references: [id], onDelete: Cascade)
+  sessionDate DateTime             @map("session_date") @db.Date
+  /// «HH:MM», optional.
+  startTime   String?              @map("start_time")
+  hours       Decimal              @db.Decimal(4, 1)
+  topic       String?
+  sortOrder   Int                  @map("sort_order")
+  attendance  LearningAttendance[]
+
+  @@unique([runId, sortOrder])
+  @@map("learning_sessions")
+}
+
+/// A person in a run (D-905). Manual statuses: registered | in_progress | withdrawn | absent;
+/// passed / failed are set only when the run is finished. `scores` = { criterionKey: 1..5 } for
+/// manual criteria; the attendance criterion comes from `attendancePercent`.
+model LearningEnrollment {
+  id                String               @id @default(uuid()) @db.Uuid
+  runId             String               @map("run_id") @db.Uuid
+  run               LearningRun          @relation(fields: [runId], references: [id], onDelete: Restrict)
+  personId          String               @map("person_id") @db.Uuid
+  person            PersonProfile        @relation(fields: [personId], references: [id], onDelete: Restrict)
+  /// direct | manager | gap
+  source            String               @default("direct")
+  status            String               @default("registered")
+  scores            Json                 @default("{}")
+  attendancePercent Decimal?             @map("attendance_percent") @db.Decimal(5, 2)
+  achievedPercent   Decimal?             @map("achieved_percent") @db.Decimal(5, 2)
+  earnedHours       Decimal?             @map("earned_hours") @db.Decimal(6, 1)
+  /// SpotPlayer licence key and the personal player link (offline / blended runs; D-906).
+  spotPlayerLicense String?              @map("spotplayer_license")
+  spotPlayerUrl     String?              @map("spotplayer_url")
+  note              String?
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
+  attendance        LearningAttendance[]
+
+  @@unique([runId, personId])
+  @@index([personId])
+  @@map("learning_enrollments")
+}
+
+/// Attendance of one enrollment in one session: present | late | absent | excused.
+model LearningAttendance {
+  enrollmentId String             @map("enrollment_id") @db.Uuid
+  enrollment   LearningEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  sessionId    String             @map("session_id") @db.Uuid
+  session      LearningSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  status       String
+
+  @@id([enrollmentId, sessionId])
+  @@index([sessionId])
+  @@map("learning_attendance")
+}
+
+// ───────────────────────────── 5.7 Learning: paths and the annual plan (phase 8f) ─────────────────────────────
+
+/// A learning path («مسیر یادگیری») of a job family × levels: courses in stages (D-908).
+/// Required courses of earlier stages are prerequisites of later stages.
+model LearningPath {
+  id          String             @id @default(uuid()) @db.Uuid
+  name        String             @unique
+  /// null = every family.
+  familyId    String?            @map("family_id") @db.Uuid
+  family      JobFamily?         @relation(fields: [familyId], references: [id], onDelete: Restrict)
+  /// Management levels 1..4; empty = every level.
+  levels      Int[]              @default([])
+  description String?
+  sortOrder   Int                @default(0) @map("sort_order")
+  isActive    Boolean            @default(true) @map("is_active")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+  steps       LearningPathStep[]
+
+  @@index([familyId])
+  @@map("learning_paths")
+}
+
+model LearningPathStep {
+  pathId     String         @map("path_id") @db.Uuid
+  path       LearningPath   @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  courseId   String         @map("course_id") @db.Uuid
+  course     LearningCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  stage      Int
+  isRequired Boolean        @default(true) @map("is_required")
+  note       String?
+
+  @@id([pathId, courseId])
+  @@index([courseId])
+  @@map("learning_path_steps")
+}
+
+/// The annual learning plan of one Jalali year (D-909): macro targets and planned courses.
+model LearningPlan {
+  id                         String               @id @default(uuid()) @db.Uuid
+  year                       Int                  @unique
+  title                      String
+  /// draft | approved | closed
+  status                     String               @default("draft")
+  approvedAt                 DateTime?            @map("approved_at") @db.Date
+  approvalRef                String?              @map("approval_ref")
+  targetHoursPerPerson       Decimal              @default(40) @map("target_hours_per_person") @db.Decimal(6, 1)
+  targetParticipationPercent Int                  @default(80) @map("target_participation_percent")
+  /// Total budget in rials (optional).
+  budget                     Decimal?             @db.Decimal(16, 0)
+  description                String?
+  createdAt                  DateTime             @default(now()) @map("created_at")
+  updatedAt                  DateTime             @updatedAt @map("updated_at")
+  targets                    LearningPlanTarget[]
+  items                      LearningPlanItem[]
+
+  @@map("learning_plans")
+}
+
+/// A holding's own targets in a plan (override the plan's macro targets for that holding).
+model LearningPlanTarget {
+  planId                     String       @map("plan_id") @db.Uuid
+  plan                       LearningPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  orgUnitId                  String       @map("org_unit_id") @db.Uuid
+  orgUnit                    OrgUnit      @relation(fields: [orgUnitId], references: [id], onDelete: Restrict)
+  targetHoursPerPerson       Decimal      @map("target_hours_per_person") @db.Decimal(6, 1)
+  targetParticipationPercent Int          @map("target_participation_percent")
+
+  @@id([planId, orgUnitId])
+  @@index([orgUnitId])
+  @@map("learning_plan_targets")
+}
+
+/// A planned course in a plan (D-910): when, how many runs and people, budget, why.
+model LearningPlanItem {
+  id                  String         @id @default(uuid()) @db.Uuid
+  planId              String         @map("plan_id") @db.Uuid
+  plan                LearningPlan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  courseId            String         @map("course_id") @db.Uuid
+  course              LearningCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  /// Jalali quarter 1..4 (بهار … زمستان); null = during the year.
+  quarter             Int?
+  plannedRuns         Int            @default(1) @map("planned_runs")
+  plannedParticipants Int            @map("planned_participants")
+  plannedBudget       Decimal?       @map("planned_budget") @db.Decimal(16, 0)
+  /// high | normal | low
+  priority            String         @default("normal")
+  /// path | gap | mandatory | request | other
+  origin              String         @default("other")
+  note                String?
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+  runs                LearningRun[]
+
+  @@index([planId, quarter])
+  @@index([courseId])
+  @@map("learning_plan_items")
+}
+
+// ───────────────────────────── 9 Organizing & monitoring: decisions + certificates (9a) ─────────────────────────────
+
+/// A decision of a governing body («مصوبه»): the policy council, a job family's high technical
+/// committee or the centre's head (D-1009). Certificates, core proposals, monitoring decisions and
+/// awards point here instead of keeping their own approval fields.
+model GovernanceDecision {
+  id           String                    @id @default(uuid()) @db.Uuid
+  /// council | committee | center_head (modules/governance-decisions/kinds.ts)
+  body         String
+  /// The committee's job family (only for `committee`).
+  familyId     String?                   @map("family_id") @db.Uuid
+  family       JobFamily?                @relation(fields: [familyId], references: [id], onDelete: Restrict)
+  number       String
+  decidedAt    DateTime                  @map("decided_at") @db.Date
+  subject      String
+  description  String?
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt @map("updated_at")
+  certificates ProfessionalCertificate[]
+  certEvents   CertificateEvent[]
+  proposals    CoreProposal[]
+  successions  SuccessionNeed[]
+
+  @@index([body, decidedAt])
+  @@index([familyId])
+  @@map("governance_decisions")
+}
+
+/// «گواهینامه‌ی شایستگی‌های حرفه‌ای» (D-1001, D-1010): one job family × management level for one
+/// person, valid three years. Renewal extends this row; upgrade/downgrade closes it and opens a new
+/// row (`previousId`). «منقضی» is derived from `expiresAt`, not stored.
+model ProfessionalCertificate {
+  id                     String                   @id @default(uuid()) @db.Uuid
+  /// «1405-0007», given when issued.
+  number                 String?                  @unique
+  personId               String                   @map("person_id") @db.Uuid
+  person                 PersonProfile            @relation(fields: [personId], references: [id], onDelete: Restrict)
+  familyId               String                   @map("family_id") @db.Uuid
+  family                 JobFamily                @relation(fields: [familyId], references: [id], onDelete: Restrict)
+  /// 1 ارشد · 2 میانی · 3 پایه
+  level                  Int
+  /// pending | valid | upgraded | downgraded | revoked
+  status                 String                   @default("pending")
+  /// The finalized assessment result the certificate rests on.
+  candidateId            String?                  @map("candidate_id") @db.Uuid
+  candidate              AssessmentCandidate?     @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  decisionId             String?                  @map("decision_id") @db.Uuid
+  decision               GovernanceDecision?      @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  /// Why unmet prerequisites were accepted (D-1006).
+  overrideReason         String?                  @map("override_reason")
+  centerHeadName         String?                  @map("center_head_name")
+  centerHeadSignedAt     DateTime?                @map("center_head_signed_at") @db.Date
+  committeeChairName     String?                  @map("committee_chair_name")
+  committeeChairSignedAt DateTime?                @map("committee_chair_signed_at") @db.Date
+  issuedAt               DateTime?                @map("issued_at") @db.Date
+  expiresAt              DateTime?                @map("expires_at") @db.Date
+  endedAt                DateTime?                @map("ended_at") @db.Date
+  endReason              String?                  @map("end_reason")
+  previousId             String?                  @unique @map("previous_id") @db.Uuid
+  previous               ProfessionalCertificate? @relation("CertificateChain", fields: [previousId], references: [id], onDelete: Restrict)
+  next                   ProfessionalCertificate? @relation("CertificateChain")
+  note                   String?
+  createdAt              DateTime                 @default(now()) @map("created_at")
+  updatedAt              DateTime                 @updatedAt @map("updated_at")
+  events                 CertificateEvent[]
+  memberships            CoreMembership[]
+  successions            SuccessionCandidate[]
+
+  @@index([personId])
+  @@index([familyId, level, status])
+  @@index([status, expiresAt])
+  @@index([candidateId])
+  @@index([decisionId])
+  @@map("professional_certificates")
+}
+
+/// History of a certificate: issued, renewed, upgraded, downgraded, revoked (D-1010).
+model CertificateEvent {
+  id            String                  @id @default(uuid()) @db.Uuid
+  certificateId String                  @map("certificate_id") @db.Uuid
+  certificate   ProfessionalCertificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  /// issued | renewed | upgraded | downgraded | revoked
+  kind          String
+  occurredAt    DateTime                @map("occurred_at") @db.Date
+  decisionId    String?                 @map("decision_id") @db.Uuid
+  decision      GovernanceDecision?     @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  /// Expiry before and after (renewal) or the levels (upgrade / downgrade), for the history.
+  detail        String?
+  note          String?
+  actorId       String?                 @map("actor_id") @db.Uuid
+  actor         User?                   @relation("CertificateEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt     DateTime                @default(now()) @map("created_at")
+
+  @@index([certificateId, occurredAt])
+  @@index([decisionId])
+  @@map("certificate_events")
+}
+
+// ───────────────────────────── 9b Expert cores of managers ─────────────────────────────
+
+/// «هسته‌ی تخصصی مدیران» (D-1002, D-1013): one per job family, optionally narrowed to one level.
+/// The family's all-levels core is created with its first certificate.
+model ExpertCore {
+  id          String           @id @default(uuid()) @db.Uuid
+  familyId    String           @map("family_id") @db.Uuid
+  family      JobFamily        @relation(fields: [familyId], references: [id], onDelete: Restrict)
+  /// null = all levels of the family.
+  level       Int?
+  title       String           @unique
+  secretary   String?
+  description String?
+  isActive    Boolean          @default(true) @map("is_active")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  memberships CoreMembership[]
+  programs    CoreProgram[]
+  proposals   CoreProposal[]
+
+  @@index([familyId])
+  @@map("expert_cores")
+}
+
+/// Membership of a certificate holder (D-1013): opened by issue, ended when the certificate ends;
+/// `suspended` is the only manual change.
+model CoreMembership {
+  id            String                   @id @default(uuid()) @db.Uuid
+  coreId        String                   @map("core_id") @db.Uuid
+  core          ExpertCore               @relation(fields: [coreId], references: [id], onDelete: Cascade)
+  personId      String                   @map("person_id") @db.Uuid
+  person        PersonProfile            @relation(fields: [personId], references: [id], onDelete: Restrict)
+  certificateId String?                  @map("certificate_id") @db.Uuid
+  certificate   ProfessionalCertificate? @relation(fields: [certificateId], references: [id], onDelete: SetNull)
+  /// active | suspended | ended
+  status        String                   @default("active")
+  joinedAt      DateTime                 @map("joined_at") @db.Date
+  endedAt       DateTime?                @map("ended_at") @db.Date
+  endReason     String?                  @map("end_reason")
+  note          String?
+  createdAt     DateTime                 @default(now()) @map("created_at")
+  updatedAt     DateTime                 @updatedAt @map("updated_at")
+
+  @@index([coreId, status])
+  @@index([personId])
+  @@index([certificateId])
+  @@map("core_memberships")
+}
+
+/// A program of a core («برنامه‌ی هسته»): meeting, workshop, experience transfer, visit, … (D-1014).
+model CoreProgram {
+  id          String                @id @default(uuid()) @db.Uuid
+  coreId      String                @map("core_id") @db.Uuid
+  core        ExpertCore            @relation(fields: [coreId], references: [id], onDelete: Restrict)
+  /// meeting | workshop | experience | networking | visit | other
+  kind        String
+  title       String
+  heldOn      DateTime              @map("held_on") @db.Date
+  hours       Decimal?              @db.Decimal(5, 1)
+  venue       String?
+  description String?
+  /// planned | held | cancelled
+  status      String                @default("planned")
+  /// Topics, experiences and outcomes recorded for other managers.
+  outcomes    String?
+  createdAt   DateTime              @default(now()) @map("created_at")
+  updatedAt   DateTime              @updatedAt @map("updated_at")
+  attendees   CoreProgramAttendee[]
+  proposals   CoreProposal[]
+
+  @@index([coreId, heldOn])
+  @@map("core_programs")
+}
+
+/// Invitation and attendance of one person at one program.
+model CoreProgramAttendee {
+  programId String        @map("program_id") @db.Uuid
+  program   CoreProgram   @relation(fields: [programId], references: [id], onDelete: Cascade)
+  personId  String        @map("person_id") @db.Uuid
+  person    PersonProfile @relation(fields: [personId], references: [id], onDelete: Restrict)
+  /// invited | present | absent | excused
+  status    String        @default("invited")
+
+  @@id([programId, personId])
+  @@index([personId])
+  @@map("core_program_attendees")
+}
+
+/// A proposal, challenge or topic raised in a core; approved only with a high-committee decision (D-1015).
+model CoreProposal {
+  id          String               @id @default(uuid()) @db.Uuid
+  coreId      String               @map("core_id") @db.Uuid
+  core        ExpertCore           @relation(fields: [coreId], references: [id], onDelete: Restrict)
+  programId   String?              @map("program_id") @db.Uuid
+  program     CoreProgram?         @relation(fields: [programId], references: [id], onDelete: SetNull)
+  /// proposal | challenge | topic
+  kind        String               @default("proposal")
+  title       String
+  description String?
+  raisedOn    DateTime             @map("raised_on") @db.Date
+  /// submitted | referred | approved | rejected
+  status      String               @default("submitted")
+  decisionId  String?              @map("decision_id") @db.Uuid
+  decision    GovernanceDecision?  @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  note        String?
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+  authors     CoreProposalAuthor[]
+
+  @@index([coreId, status])
+  @@index([programId])
+  @@index([decisionId])
+  @@map("core_proposals")
+}
+
+model CoreProposalAuthor {
+  proposalId String        @map("proposal_id") @db.Uuid
+  proposal   CoreProposal  @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  personId   String        @map("person_id") @db.Uuid
+  person     PersonProfile @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@id([proposalId, personId])
+  @@index([personId])
+  @@map("core_proposal_authors")
+}
+
+// ───────────────────────────── 9c Succession: needs and candidates ─────────────────────────────
+
+/// A managerial need on a target post («نیاز مدیریتی», D-1016): why and by when it must be filled.
+model SuccessionNeed {
+  id               String                @id @default(uuid()) @db.Uuid
+  workPostId       String                @map("work_post_id") @db.Uuid
+  workPost         WorkPost              @relation(fields: [workPostId], references: [id], onDelete: Restrict)
+  /// vacancy | retirement | new_post | rotation | planned | other
+  reason           String
+  neededBy         DateTime?             @map("needed_by") @db.Date
+  /// The unit asking for the manager (defaults to the post's unit).
+  requestingUnitId String?               @map("requesting_unit_id") @db.Uuid
+  requestingUnit   OrgUnit?              @relation("SuccessionRequestingUnit", fields: [requestingUnitId], references: [id], onDelete: Restrict)
+  /// open | reviewing | decided | closed | cancelled
+  status           String                @default("open")
+  decisionId       String?               @map("decision_id") @db.Uuid
+  decision         GovernanceDecision?   @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  note             String?
+  createdAt        DateTime              @default(now()) @map("created_at")
+  updatedAt        DateTime              @updatedAt @map("updated_at")
+  candidates       SuccessionCandidate[]
+
+  @@index([status])
+  @@index([workPostId])
+  @@map("succession_needs")
+}
+
+/// A person put forward for a need («فرد واجد شرایط برای بررسی», D-1017). The rank is a snapshot of
+/// the moment the person was added; selection never appoints by itself.
+model SuccessionCandidate {
+  id            String                   @id @default(uuid()) @db.Uuid
+  needId        String                   @map("need_id") @db.Uuid
+  need          SuccessionNeed           @relation(fields: [needId], references: [id], onDelete: Cascade)
+  personId      String                   @map("person_id") @db.Uuid
+  person        PersonProfile            @relation(fields: [personId], references: [id], onDelete: Restrict)
+  certificateId String?                  @map("certificate_id") @db.Uuid
+  certificate   ProfessionalCertificate? @relation(fields: [certificateId], references: [id], onDelete: SetNull)
+  /// system | manual
+  source        String                   @default("system")
+  rankScore     Decimal?                 @map("rank_score") @db.Decimal(5, 2)
+  rankReasons   String?                  @map("rank_reasons")
+  /// eligible | introduced | reviewing | selected | rejected | withdrawn
+  status        String                   @default("eligible")
+  introducedAt  DateTime?                @map("introduced_at") @db.Date
+  decidedAt     DateTime?                @map("decided_at") @db.Date
+  /// The appointment that realised the selection (made in «اتصال فرد و شغل»).
+  assignmentId  String?                  @map("assignment_id") @db.Uuid
+  assignment    PersonJobAssignment?     @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  note          String?
+  createdAt     DateTime                 @default(now()) @map("created_at")
+  updatedAt     DateTime                 @updatedAt @map("updated_at")
+
+  @@unique([needId, personId])
+  @@index([personId])
+  @@index([certificateId])
+  @@map("succession_candidates")
 }

@@ -58,12 +58,20 @@ export {
   Link2 as LinkIcon,
   FolderTree as CategoryIcon,
   GraduationCap as CourseIcon,
+  DoorOpen as EntryPathIcon,
   Filter as FilterIcon,
   MoreHorizontal as MoreIcon,
   Sprout as BrandIcon,
   Sun as LightModeIcon,
   Moon as DarkModeIcon,
   Clock as ClockIcon,
+  BadgeCheck as CertificateIcon,
+  Gavel as DecisionIcon,
+  CalendarClock as RenewIcon,
+  TrendingUp as UpgradeIcon,
+  TrendingDown as DowngradeIcon,
+  Ban as RevokeIcon,
+  Stamp as IssueIcon,
 } from "lucide-react";
 
 export type { LucideIcon as IconType } from "lucide-react";

@@ -56,6 +56,7 @@ export function RowActions({
   apiUrl,
   id,
   what,
+  canView = true,
   canEdit = true,
   canDelete = true,
 }: {
@@ -63,20 +64,24 @@ export function RowActions({
   apiUrl: string;
   id: string;
   what: string;
+  /** False when the record has no show page (its details live in a popup or parent page). */
+  canView?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
 }) {
   return (
     <div className="flex items-center gap-0.5">
-      <LinkButton
-        href={`${baseHref}/${id}`}
-        variant="ghost"
-        size="icon"
-        aria-label={`نمایش ${what}`}
-        title="نمایش"
-      >
-        <ViewIcon />
-      </LinkButton>
+      {canView && (
+        <LinkButton
+          href={`${baseHref}/${id}`}
+          variant="ghost"
+          size="icon"
+          aria-label={`نمایش ${what}`}
+          title="نمایش"
+        >
+          <ViewIcon />
+        </LinkButton>
+      )}
       {canEdit && (
         <LinkButton
           href={`${baseHref}/${id}/edit`}

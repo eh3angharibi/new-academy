@@ -1,12 +1,16 @@
 import {
   AssessmentIcon,
+  CalendarIcon,
   CapabilityIcon,
   CategoryIcon,
+  CertificateIcon,
   CompanyIcon,
   CompetencyIcon,
   CourseIcon,
   DashboardIcon,
+  DecisionIcon,
   DictionaryIcon,
+  EntryPathIcon,
   FieldsIcon,
   FileIcon,
   HistoryIcon,
@@ -89,6 +93,12 @@ export const NAV: Record<Panel, NavSection[]> = {
           icon: LinkIcon,
           permission: "admin.hr_core",
         },
+        {
+          href: "/admin/hr/entry-paths",
+          label: "نحوه‌های ورود به مرکز",
+          icon: EntryPathIcon,
+          permission: "admin.hr_core",
+        },
       ],
     },
     {
@@ -103,9 +113,27 @@ export const NAV: Record<Panel, NavSection[]> = {
           permission: "admin.competencies",
         },
         {
+          href: "/admin/competencies/models",
+          label: "مدل‌های شایستگی",
+          icon: JobIcon,
+          permission: "admin.competencies",
+        },
+        {
           href: "/admin/assessment-center",
           label: "کانون ارزیابی",
           icon: AssessmentIcon,
+          permission: "admin.assessment_center",
+        },
+        {
+          href: "/admin/assessment-center/assessors",
+          label: "بانک ارزیابان",
+          icon: UsersIcon,
+          permission: "admin.assessment_center",
+        },
+        {
+          href: "/admin/assessment-center/tools",
+          label: "بانک ابزار و تمرین",
+          icon: CourseIcon,
           permission: "admin.assessment_center",
         },
         {
@@ -123,14 +151,32 @@ export const NAV: Record<Panel, NavSection[]> = {
       items: [
         {
           href: "/admin/learning",
-          label: "توسعه و یادگیری",
+          label: "نمای کلان توسعه",
+          icon: DashboardIcon,
+          permission: "admin.learning_development",
+        },
+        {
+          href: "/admin/learning/plans",
+          label: "برنامه‌ی سالانه",
+          icon: IndicatorIcon,
+          permission: "admin.learning_development",
+        },
+        {
+          href: "/admin/learning/paths",
+          label: "مسیرهای یادگیری",
           icon: LearningIcon,
           permission: "admin.learning_development",
         },
         {
           href: "/admin/learning/courses",
-          label: "مدیریت دوره‌ها",
+          label: "کاتالوگ دوره‌ها",
           icon: CourseIcon,
+          permission: "admin.learning_development",
+        },
+        {
+          href: "/admin/learning/runs",
+          label: "اجرای دوره‌ها",
+          icon: CalendarIcon,
           permission: "admin.learning_development",
         },
       ],
@@ -140,6 +186,30 @@ export const NAV: Record<Panel, NavSection[]> = {
       title: "ساماندهی و پایش",
       icon: IndicatorIcon,
       items: [
+        {
+          href: "/admin/organizing/certificates",
+          label: "گواهینامه‌ها",
+          icon: CertificateIcon,
+          permission: "admin.organizing",
+        },
+        {
+          href: "/admin/organizing/cores",
+          label: "هسته‌های تخصصی",
+          icon: UsersIcon,
+          permission: "admin.organizing",
+        },
+        {
+          href: "/admin/organizing/succession",
+          label: "جانشین‌پروری",
+          icon: TalentIcon,
+          permission: "admin.organizing",
+        },
+        {
+          href: "/admin/organizing/decisions",
+          label: "مصوبات ارکان",
+          icon: DecisionIcon,
+          permission: "admin.organizing",
+        },
         {
           href: "/admin/content-sharing",
           label: "اشتراک محتوا",

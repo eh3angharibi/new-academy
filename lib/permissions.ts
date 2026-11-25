@@ -32,6 +32,11 @@ export const PERMISSIONS = [
   { key: "admin.competencies", label: "شایستگی‌ها", group: "admin" },
   { key: "admin.assessment_center", label: "کانون ارزیابی", group: "admin" },
   { key: "admin.learning_development", label: "توسعه و یادگیری", group: "admin" },
+  {
+    key: "admin.organizing",
+    label: "ساماندهی و پایش (مصوبات، گواهینامه، هسته‌ها، جانشین‌پروری، پایش)",
+    group: "admin",
+  },
   { key: "admin.talent_pool", label: "مخزن استعداد", group: "admin" },
   { key: "admin.manager_journey", label: "مسیر مدیر شدن", group: "admin" },
   { key: "admin.holding_panel", label: "پنل ادمین هلدینگ/شرکت (داشبورد محدوده)", group: "admin" },

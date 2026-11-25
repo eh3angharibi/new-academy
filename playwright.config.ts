@@ -31,12 +31,20 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /.*\.mobile\.spec\.ts/ },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /.*\.mobile\.spec\.ts/ },
   ],
+  /**
+   * A production build, not `next dev`: no first-visit compilation, so no timing flakes, and the
+   * suite tests what is deployed. It builds into `.next/e2e` (its own distDir), so a developer's
+   * `next dev` can keep running meanwhile (D-719).
+   */
   webServer: {
-    command: `npx next dev -p ${PORT}`,
+    command: `npx next build && npx next start -p ${PORT}`,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
+    reuseExistingServer: false,
+    timeout: 600_000,
     env: {
+      NEXT_DIST_DIR: ".next/e2e",
+      // `.env` (loaded by dotenv above) says development; a build with that NODE_ENV breaks prerendering.
+      NODE_ENV: "production",
       DATABASE_URL: e2eDatabaseUrl(),
       SMS_DRIVER: "console",
       UPLOAD_DIR: "./storage/e2e-uploads",

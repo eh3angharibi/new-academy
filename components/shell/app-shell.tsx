@@ -129,7 +129,7 @@ export function AppShell({ panel, title, allowedHrefs, user, otherPanels, childr
 
   return (
     <div className="flex min-h-screen flex-1">
-      <aside className="app-sidebar hidden w-64 shrink-0 border-e border-border bg-surface lg:block">
+      <aside className="app-sidebar no-print hidden w-64 shrink-0 border-e border-border bg-surface lg:block">
         <div className="sticky top-0 max-h-screen overflow-y-auto">
           <Brand title={title} />
           {sidebar}
@@ -152,7 +152,7 @@ export function AppShell({ panel, title, allowedHrefs, user, otherPanels, childr
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur">
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur">
           <Button
             variant="ghost"
             size="icon"

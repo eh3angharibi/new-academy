@@ -18,4 +18,25 @@
 | `npm run e2e`       | تست‌های Playwright (دیتابیس `<test>_e2e` را می‌سازد و seed می‌کند)        |
 | `npm run check`     | همه‌ی موارد بالا                                                          |
 
-مستندات: [docs/PROGRESS.md](docs/PROGRESS.md) · [docs/DECISIONS.md](docs/DECISIONS.md)
+اسکریپت‌های داده (dev):
+
+| دستور                                                              | کار                                                                                 |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `npm run db:seed`                                                  | نقش‌ها، ادمین کل، واژگان، گروه‌های شغلی، مقیاس‌ها، معیارهای کیفیت کانون             |
+| `npx tsx scripts/import-org.ts` / `import-people.ts`               | ورود ساختار سازمانی (JSON نسخه‌ی قبلی) و افراد (ردیف‌های اکسل به JSON)؛ `--dry-run` |
+| `npx tsx scripts/import-entry-paths.ts`                            | ورود نحوه‌های ورود به مرکز و نگاشت شناسه‌های قبلی                                   |
+| `npx tsx scripts/demo-positions.ts [--remove]`                     | عنوان و پست آزمایشی (`legacy_id` «demo:…»)                                          |
+| `npx tsx --conditions=react-server scripts/scenario.ts [--remove]` | سناریوی کامل تستی (`docs/scenario.md`)                                              |
+
+مستندات:
+
+- [docs/SPEC.md](docs/SPEC.md) — سند بازنویسی (منبع حقیقت)
+- [docs/DOMAIN.md](docs/DOMAIN.md) — منطق نظام‌نامه و فاصله‌ها با سند
+- [docs/design/assessment.md](docs/design/assessment.md) — شایستگی، کانون ارزیابی، کارنامه
+- [docs/design/learning.md](docs/design/learning.md) — آموزش و توسعه، برنامه‌ریزی کلان
+- [docs/design/organizing.md](docs/design/organizing.md) — ساماندهی و پایش: گواهینامه، هسته، جانشین‌پروری
+- [docs/design/dashboard.md](docs/design/dashboard.md) — داشبورد اصلی و نمودارها
+- [docs/scenario.md](docs/scenario.md) — سناریوی کامل تستی و نقاط تطبیق با نظام‌نامه
+- [docs/data-entry/](docs/data-entry/) — قالب‌های اکسل ورود داده (۵ کارپوشه)
+- [docs/PROGRESS.md](docs/PROGRESS.md) — پیشرفت فازها
+- [docs/DECISIONS.md](docs/DECISIONS.md) — تصمیم‌های فنی و کسب‌وکاری

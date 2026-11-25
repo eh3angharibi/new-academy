@@ -5,9 +5,9 @@ import type { CrudService } from "@/lib/crud";
 import { db } from "@/lib/db";
 import { badRequest, notFound, registerTableLabels } from "@/lib/errors";
 import { normalizeTitle } from "@/lib/normalize";
-import { getStorage } from "@/lib/storage";
-import { assertAttachableUpload, toUploadDto } from "@/lib/uploads";
+import { assertAttachableUpload, dropUploads, toUploadDto } from "@/lib/uploads";
 import { fullName } from "@/lib/utils";
+import { currentSeats } from "@/modules/assignments/service";
 import { assertVocabularyItem, vocabularyOptions } from "@/modules/person-vocabulary/service";
 import {
   employmentStatusLabel,
@@ -29,7 +29,10 @@ const include = {
 
 type Row = Prisma.PersonProfileGetPayload<{ include: typeof include }>;
 
-export function toPersonDto(r: Row): PersonDto {
+type Seat = { jobTitleName: string; entryPathName: string | null } | undefined;
+
+/** `seat` = the person's current primary assignment (modules/assignments `currentSeats`). */
+export function toPersonDto(r: Row, seat?: Seat): PersonDto {
   const vocab = Object.fromEntries(
     PERSON_VOCABULARY_FIELDS.flatMap(({ field }) => [
       [`${field}Id`, r[`${field}Id`]],
@@ -38,6 +41,7 @@ export function toPersonDto(r: Row): PersonDto {
   );
   return {
     id: r.id,
+    rowNo: r.rowNo,
     firstName: r.firstName,
     lastName: r.lastName,
     fullName: fullName(r),
@@ -49,8 +53,8 @@ export function toPersonDto(r: Row): PersonDto {
     employmentStatusLabel: employmentStatusLabel(r.employmentStatus),
     photo: r.photo ? toUploadDto(r.photo) : null,
     resume: r.resume ? toUploadDto(r.resume) : null,
-    currentPosition: null,
-    entryPath: null,
+    currentPosition: seat?.jobTitleName ?? null,
+    entryPath: seat?.entryPathName ?? null,
     isActive: r.isActive,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
@@ -99,28 +103,20 @@ function toData(data: PersonValues) {
   return { ...data, firstName: normalizeTitle(data.firstName), lastName: normalizeTitle(data.lastName) };
 }
 
-/** Removes artifacts (and stored bytes) that a profile no longer points to. */
-async function dropUploads(ids: (string | null | undefined)[]) {
-  const list = ids.filter((v): v is string => !!v);
-  if (!list.length) return;
-  const rows = await db.uploadArtifact.findMany({ where: { id: { in: list } } });
-  await db.uploadArtifact.deleteMany({ where: { id: { in: list } } });
-  await Promise.all(rows.map((r) => getStorage().remove(r.fileId)));
-}
-
 export const personService: CrudService<PersonValues, PersonValues, PersonDto> = {
   async list(user) {
     const rows = await db.personProfile.findMany({
       where: scopeWhere(user),
       include,
-      orderBy: [{ createdAt: "desc" }],
+      orderBy: [{ rowNo: "desc" }],
     });
-    return rows.map(toPersonDto);
+    const seats = await currentSeats();
+    return rows.map((r) => toPersonDto(r, seats.get(r.id)));
   },
 
   async get(user, id) {
     const row = await findInScope(user, id);
-    return row ? toPersonDto(row) : null;
+    return row ? toPersonDto(row, (await currentSeats([id])).get(id)) : null;
   },
 
   async create(user, data) {
@@ -138,7 +134,7 @@ export const personService: CrudService<PersonValues, PersonValues, PersonDto> =
       current.photoId !== row.photoId ? current.photoId : null,
       current.resumeId !== row.resumeId ? current.resumeId : null,
     ]);
-    return toPersonDto(row);
+    return toPersonDto(row, (await currentSeats([id])).get(id));
   },
 
   async remove(user, id) {

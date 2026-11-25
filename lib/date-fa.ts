@@ -145,6 +145,21 @@ export function jalaliToDate(j: JalaliDate): Date {
   return new Date(Date.UTC(gy, gm - 1, gd));
 }
 
+/** Today in Tehran as a date-only value (midnight UTC of that calendar day). */
+export function todayDate(now: Date = new Date()): Date {
+  return jalaliToDate(dateToJalali(now));
+}
+
+/** «2026-11-21» of a date-only value (or null), for DTOs, forms and comparisons. */
+export function isoDate(value: Date | null | undefined): string | null {
+  return value ? value.toISOString().slice(0, 10) : null;
+}
+
+/** Adds whole days to a date-only value. */
+export function addDays(value: Date, days: number): Date {
+  return new Date(value.getTime() + days * 86_400_000);
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** «1403/05/09» (ASCII digits) — stable string form for inputs and CSV. */

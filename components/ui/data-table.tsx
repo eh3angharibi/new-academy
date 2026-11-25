@@ -16,6 +16,7 @@ import { csvFileName, toCsv } from "@/lib/csv";
 import { searchKey, toPersianDigits } from "@/lib/normalize";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
+import { Modal } from "./modal";
 import { EmptyState } from "./states";
 import {
   ChevronLeftIcon,
@@ -38,6 +39,8 @@ declare module "@tanstack/react-table" {
     /** Header text used in CSV when `header` is not a string. */
     label?: string;
     className?: string;
+    /** The row's main field (e.g. the person's name); clicking it opens the details popup. */
+    primary?: boolean;
   }
 }
 
@@ -53,6 +56,19 @@ type DataTableProps<T> = {
   getRowId?: (row: T) => string;
   /** Prepends a «ردیف» column numbering rows in their displayed order (across pages). */
   rowNumbers?: boolean;
+  /**
+   * Details popup opened by clicking the row's main field (the column with `meta.primary`,
+   * otherwise the first data column). Every list should provide one (see docs/DECISIONS.md).
+   */
+  details?: DataTableDetails<T>;
+};
+
+export type DataTableDetails<T> = {
+  title: (row: T) => ReactNode;
+  description?: (row: T) => ReactNode;
+  render: (row: T) => ReactNode;
+  /** Buttons under the details (e.g. «ویرایش», «صفحه‌ی کامل»). */
+  footer?: (row: T) => ReactNode;
 };
 
 function rowNumberColumn<T>(): ColumnDef<T, unknown> {
@@ -80,7 +96,9 @@ export function DataTable<T>({
   pageSize = 20,
   getRowId,
   rowNumbers = false,
+  details,
 }: DataTableProps<T>) {
+  const [detail, setDetail] = useState<T | null>(null);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
 
@@ -131,6 +149,13 @@ export function DataTable<T>({
     },
     [table, exportName],
   );
+
+  const primaryId = useMemo(() => {
+    if (!details) return null;
+    const cols = table.getAllLeafColumns();
+    const marked = cols.find((c) => c.columnDef.meta?.primary);
+    return (marked ?? cols.find((c) => c.id !== "rowNumber" && c.id !== "actions"))?.id ?? null;
+  }, [table, details]);
 
   const { pageIndex } = table.getState().pagination;
   const pageCount = table.getPageCount();
@@ -212,7 +237,18 @@ export function DataTable<T>({
                     key={cell.id}
                     className={cn("px-3 py-2.5 align-middle", cell.column.columnDef.meta?.className)}
                   >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    {cell.column.id === primaryId ? (
+                      <button
+                        type="button"
+                        className="text-start font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+                        title="نمایش جزئیات"
+                        onClick={() => setDetail(row.original)}
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </button>
+                    ) : (
+                      flexRender(cell.column.columnDef.cell, cell.getContext())
+                    )}
                   </td>
                 ))}
               </tr>
@@ -267,6 +303,17 @@ export function DataTable<T>({
             </Button>
           </div>
         </div>
+      )}
+      {details && (
+        <Modal
+          open={detail !== null}
+          onClose={() => setDetail(null)}
+          title={detail ? details.title(detail) : ""}
+          description={detail && details.description ? details.description(detail) : undefined}
+          footer={detail && details.footer ? details.footer(detail) : undefined}
+        >
+          {detail && details.render(detail)}
+        </Modal>
       )}
     </div>
   );

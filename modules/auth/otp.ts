@@ -1,18 +1,14 @@
 import "server-only";
-import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import { randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { AppError, badRequest, tooManyRequests } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { getSmsSender } from "@/lib/sms";
+import { hashOtpCode as hashCode } from "./otp-hash";
 
 export const OTP_TTL_MS = 5 * 60 * 1000;
 export const OTP_MAX_PER_MINUTE = 3;
 export const OTP_MAX_ATTEMPTS = 5;
-
-const hashCode = (code: string) =>
-  createHash("sha256")
-    .update(`${code}:${process.env.JWT_SECRET ?? ""}`)
-    .digest("hex");
 
 /** Whether the request may receive the code in the response (dev/test console driver only). */
 export const exposeDevCode = () =>

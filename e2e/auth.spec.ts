@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loginAs } from "./helpers";
+import { loginAs, plantOtpCode } from "./helpers";
 
 test("protected pages redirect to login and come back after signing in", async ({ page }) => {
   await page.goto("/admin/users");
@@ -23,12 +23,13 @@ test("client validation scrolls to and flags the first invalid field", async ({ 
   await expect(page.getByText("شماره موبایل باید به شکل ۰۹XXXXXXXXX باشد")).toBeVisible();
 });
 
-test("OTP login works with the development console SMS driver", async ({ page }) => {
+test("OTP login: send a code, type it, land on the panel", async ({ page }) => {
   await page.goto("/auth/login");
   await page.getByRole("tab", { name: "با کد یکبارمصرف" }).click();
   await page.getByLabel("شماره موبایل").fill("09120000004");
   await page.getByRole("button", { name: "ارسال کد تأیید" }).click();
-  await expect(page.getByLabel("کد تأیید")).toHaveValue(/^\d{5}$/);
+  await plantOtpCode("09120000004", "24680");
+  await page.getByLabel("کد تأیید").fill("24680");
   await page.getByRole("button", { name: "ورود", exact: true }).click();
   await expect(page).toHaveURL(/\/assessor$/);
 });
@@ -40,7 +41,8 @@ test("register a new account with OTP", async ({ page }) => {
   await page.getByLabel("نام خانوادگی").fill("محمدی");
   await page.getByLabel("شماره موبایل").fill(mobile);
   await page.getByRole("button", { name: "ارسال کد تأیید" }).click();
-  await expect(page.getByLabel("کد تأیید")).toHaveValue(/^\d{5}$/);
+  await plantOtpCode(mobile, "13579");
+  await page.getByLabel("کد تأیید").fill("13579");
   await page.getByLabel(/^رمز عبور\s*\*?$/).fill("Test12345");
   await page.getByLabel("تکرار رمز عبور").fill("Test12345");
   await page.getByRole("button", { name: "ثبت‌نام" }).click();

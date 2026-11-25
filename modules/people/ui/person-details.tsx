@@ -6,7 +6,7 @@ import { PERSON_VOCABULARY_FIELDS, personFileHref } from "../constants";
 import type { PersonDto } from "../schema";
 
 /** Read-only profile: photo, identity, education/employment values and résumé link. */
-export function PersonDetails({ person: p }: { person: PersonDto }) {
+export function PersonDetails({ person: p, showName = true }: { person: PersonDto; showName?: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-4">
@@ -23,7 +23,7 @@ export function PersonDetails({ person: p }: { person: PersonDto }) {
           )}
         </span>
         <div className="flex flex-col gap-1.5">
-          <span className="text-lg font-bold">{p.fullName}</span>
+          {showName && <span className="text-lg font-bold">{p.fullName}</span>}
           <span className="flex flex-wrap gap-1.5">
             <Badge tone="primary">{p.employmentStatusLabel}</Badge>
             {p.isActive ? <Badge tone="success">فعال</Badge> : <Badge tone="danger">غیرفعال</Badge>}

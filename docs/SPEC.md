@@ -41,7 +41,7 @@
 | منابع انسانی | پروفایل فرد (PersonProfile)، انتصاب فرد به پست با تاریخچه (PersonJobAssignment)، تگ‌های درختی افراد |
 | شایستگی‌ها | تعریف شایستگی (عمومی/تخصصی/روانشناختی) با سطوح؛ سطح مورد انتظار هر پست؛ امتیاز شایستگی هر فرد |
 | کانون ارزیابی | ابزارها (روان‌سنجی، شخصیت، شایستگی عمومی/تخصصی/روانشناختی با معیار درصدی)، کمیته‌ی ارزیابی، برنامه‌ی ارزیابی، شرکت‌کنندگان، ثبت نتایج ارزیاب‌ها، نمره‌ی نهایی، ارزیابی کیفیت خود کانون |
-| توسعه و یادگیری | دوره، اجرای دوره، شرکت‌کننده با نمره‌ی معیارهای لیکرت، ساعت، وضعیت، لایسنس SpotPlayer؛ همگام‌سازی با پروفایل فرد؛ پیشنهاد دوره بر اساس شکاف |
+| توسعه و یادگیری | کاتالوگ دوره با شایستگی‌های هدف؛ اجرای دوره با جلسات، ثبت‌نام، حضور و غیاب، ارزشیابی لیکرت و لایسنس SpotPlayer؛ مسیرهای یادگیری مرحله‌ای؛ برنامه‌ی سالانه با هدف‌های کلان و هلدینگی؛ نمای کلان برنامه در برابر اجرا؛ پیشنهاد آموزش بر اساس گپ و برنامه‌ی توسعه‌ی فردی (طراحی: `docs/design/learning.md`) |
 | مخزن استعداد | پرونده‌ی هر فرد در مخزن (فیلدهای پویا)، نمودارهای شایستگی، رتبه‌بندی برای شغل هدف، خروجی چاپ/CSV، گواهی عضویت با QR قابل‌استعلام عمومی |
 | مسیر مدیر شدن | داشبورد KPI، فیلتر چندبعدی، برنامه‌ی اقدام مدیریتی برای افراد منتخب |
 | شبکه‌ی قابلیت‌ها | ثبت «مسئله» با تگ و استان و پیشنهاد خودکار افراد مناسب بر اساس تگ‌ها |
@@ -161,12 +161,18 @@ Next.js 16 (App Router) + React 19 + JavaScript، Tailwind 4، MongoDB با Mong
 - **PersonTag**: name (UQ), group (assessment_eval|learning_dev|org_monitoring), color, description, فرزندان (`[]→ PersonTag` — درخت).
 
 ### ۵.۵ شایستگی
+
+> **جایگزین‌شده:** مدل پیاده‌شده در `docs/design/assessment.md` و D-801..D-805 است (مقیاس سطح‌بندی مشترک، دسته‌ی ثابت، مدل شایستگی نسخه‌دار روی گروه شغلی × سطح). فهرست زیر سند اولیه است.
+
 - **Competency**: name (UQ), code (UQ اختیاری), description, competencyKind (general|specialized|psychological), `[]→ WorkPost` (applicableWorkPosts), `[]→ AssignmentEntryPath`.
 - **CompetencyLevel** (جدول فرزند): → Competency, name, order, minNumeric, maxNumeric.
 - **CompetencyWorkPostExpectation**: → WorkPost, → Competency, → CompetencyLevel (expected). UQ(workPost, competency).
 - **CompetencyPersonScore**: → PersonProfile, → Competency, useLevel, → CompetencyLevel?, useNumeric, numericValue, note. UQ(person, competency). سطح انتخابی باید متعلق به همان شایستگی باشد.
 
 ### ۵.۶ کانون ارزیابی
+
+> **جایگزین‌شده:** مدل پیاده‌شده در `docs/design/assessment.md` و D-806..D-815 است (بانک ارزیاب و ابزار، اجرای کانون با تیم و تمرین، نمره‌ی خام، جلسه‌ی یکپارچه‌سازی و نیم‌رخ، کیفیت کانون، کارنامه). فهرست زیر سند اولیه است.
+
 - **PsychometricTool**, **PersonalityTool**: name (UQ).
 - **CompetencyTool** (سه نوع general|specialized|psychological؛ یک جدول با ستون kind): name (UQ), → JobTitle, → AssignmentEntryPath, `[]→ PsychometricTool`, `[]→ PersonalityTool`, معیارها: جدول فرزند (→ Competency, → CompetencyLevel, numericPercent ۰..۱۰۰). شایستگی هر معیار باید برای پست‌های آن سمت تعریف شده باشد.
 - **AssessmentCommittee**: → WorkPost? (UQ اگر پر باشد), manager → User?, committeeNumber (UQ اختیاری), `[]→ User` (assessors، حداقل یک نفر با نقش ارزیاب), title, committeeType, executor, ابزارها (جدول فرزند: nameEn, nameFa, weight ۰..۱۰۰), notes.
@@ -175,10 +181,17 @@ Next.js 16 (App Router) + React 19 + JavaScript، Tailwind 4، MongoDB با Mong
 - **AssessmentResult**: → AssessmentPlan, → PersonProfile, assessor → User?, toolKind (psychometric|personality|general_competency|specialized_competency|psychological_competency), toolName, numericScore (۰..۱۰۰), note. UQ(plan, person, assessor, toolKind, toolName).
 - **AssessmentCenterEvaluation** (ارزیابی کیفیت کانون): → AssessmentCommittee, committeeTitle, committeeNumber, executor, auditor → PersonProfile, شش نمره‌ی ۰..۱۰ (competencyClarity, observationOpportunity, exerciseTimeAdequacy, technicalEnvironmentalIssues, scoringFormClarity, otherQuestions), totalScore (جمع، حداکثر ۶۰), status (satisfactory اگر total ≥ ۳۶، وگرنه needs_improvement).
 
-### ۵.۷ توسعه و یادگیری
-- **LearningCourse**: title (UQ), code, courseType (online|offline), durationHours, instructor, passThresholdPercent (پیش‌فرض ۶۰), معیارهای ارزشیابی (key, label, weight — پیش‌فرض: participation «مشارکت در یادگیری»، assignments «تکالیف و پروژه‌ها»، mentor «ارزیابی منتور»، td_manager «ارزیابی مدیر آموزش و توسعه»), description, gapGeneralThreshold, gapSpecializedThreshold, gapPsychologicalThreshold, `[]→ WorkPost`.
-- **LearningCourseRun**: → LearningCourse, title, jalaliStartDate, jalaliEndDate. UQ(course, title).
-- **LearningCourseParticipant**: → LearningCourseRun, → PersonProfile?, fullName, status (registered|in_progress|passed|failed|absent), criterionScores JSONB (کلید معیار → لیکرت ۱..۵), achievedScorePercent, score, hours, spotPlayerLicense. UQ(run, fullName) و UQ(run, person).
+### ۵.۷ توسعه و یادگیری (پیاده‌شده؛ جزئیات: `docs/design/learning.md`، D-901..D-912)
+- **LearningCourse** (`learning_courses`): title (UQ), code (UQ اختیاری), learningType (formal|experiential|interactive|feedback), delivery (in_person|online|offline|blended), durationHours (اعشاری), provider, instructor, description, syllabus, passThreshold (پیش‌فرض ۶۰), مخاطب: `[]→ JobFamily` × levels[] (خالی = همه), syllabusFile → UploadArtifact, spotPlayerCourseId, links (title, url), isActive.
+  - **LearningCourseCompetency**: → Competency, targetScore (۰..۱۰۰، «تا سطح»)، weight ۱..۱۰ — جای آستانه‌های سه‌گانه‌ی شکاف (D-902).
+  - **LearningCourseCriterion**: label, weight ۱..۱۰۰, source (manual|attendance، حداکثر یکی attendance)؛ پیش‌فرض: مشارکت در یادگیری (از حضور)، تکالیف و پروژه‌ها، ارزیابی منتور، ارزیابی مدیر آموزش و توسعه.
+- **LearningRun** (`learning_runs`): → LearningCourse (ثابت), title (UQ در دوره), code (UQ), → AssignmentEntryPath? (فقط نوع توسعه و یادگیری), delivery, startDate, endDate, instructor, location, onlineUrl, capacity, status (planned|enrolling|running|finished|cancelled + cancelReason), criteria (snapshot JSONB معیارهای دوره با کلید c1..cn), → LearningPlanItem?, cost, finishedAt/finishedBy (پایان‌یافته = فقط‌خواندنی؛ بازگشایی با لاگ).
+- **LearningSession**: → LearningRun, sessionDate, startTime, hours, topic.
+- **LearningEnrollment**: → LearningRun, → PersonProfile (اجباری)، source (direct|manager|gap)، status (registered|in_progress|passed|failed|withdrawn|absent؛ قبول/مردود فقط با «ثبت نتایج»)، scores JSONB (کلید معیار → لیکرت ۱..۵)، attendancePercent, achievedPercent, earnedHours, spotPlayerLicense, spotPlayerUrl, note. UQ(run, person).
+- **LearningAttendance**: → LearningEnrollment × → LearningSession, status (present|late|absent|excused).
+- **LearningPath** + **LearningPathStep**: name (UQ), → JobFamily?, levels[], گام‌ها = دوره + stage + isRequired (D-908).
+- **LearningPlan** (یکتا بر سال شمسی) + **LearningPlanTarget** (هدف اختصاصی هلدینگ) + **LearningPlanItem** (دوره × فصل، plannedRuns, plannedParticipants, plannedBudget, priority, origin) (D-909..D-911).
+- رویدادهای کارنامه: learning_enrolled، learning_completed (D-907).
 
 ### ۵.۸ مخزن استعداد، مسیر مدیر، قابلیت، محتوا
 - **TalentPoolPathDetail**: دقیقاً یکی از (→ User یا → PersonProfile) — UQ روی هرکدام؛ values JSONB (کلید = nameKey فیلد پویا).
@@ -198,9 +211,10 @@ Next.js 16 (App Router) + React 19 + JavaScript، Tailwind 4، MongoDB با Mong
 1. **نمره‌ی نهایی ارزیابی فرد** = میانگین `numericScore` نتایج فعال او، گرد به ۲ رقم؛ بعد از هر ثبت/ویرایش/حذف نتیجه در `PersonProfile.assessmentFinalScore` ذخیره شود.
 2. **مقایسه‌ی سطح شایستگی**: order سطح کسب‌شده ≥ order سطح مورد انتظار → «ok»، کمتر → «gap»، نامشخص → «unknown». برای مقدار عددی: داخل بازه‌ی min/max سطح → in، کمتر low، بیشتر high.
 3. **شکاف شایستگی ابزار** = درصد معیار − نمره‌ی فرد (هر دو محدود به ۰..۱۰۰؛ مثبت = کسری).
-4. **پیشنهاد دوره**: جمع شکاف‌های مثبت به تفکیک نوع (عمومی/تخصصی/روانشناختی)؛ اگر جمع یک نوع ≥ آستانه‌ی همان نوع در دوره باشد (آستانه‌ی خالی یا ≤۰ یعنی غیرفعال)، دوره پیشنهاد می‌شود با متن «پیشنهاد شده به‌خاطر …».
-5. **نمره‌ی دوره‌ی شرکت‌کننده**: هر نمره‌ی لیکرت ۱..۵ → درصد `(n/5)*100`؛ میانگین وزنی با وزن معیارها = achievedScorePercent؛ قبولی اگر ≥ passThresholdPercent.
-6. **همگام‌سازی یادگیری با پروفایل**: learningTotalHours = جمع ساعت‌ها، learningAverageScore = میانگین نمره‌ها.
+4. **پیشنهاد دوره** (گام 8c، D-902): برای هر شایستگی با گپ مثبت در آخرین نیم‌رخ نهایی‌شده (گپ = مورد انتظار − توافقی)، دوره‌های فعالی که آن شایستگی را هدف گرفته‌اند و مخاطبشان گروه و سطح فرد را می‌پوشاند؛ پله‌به‌پله (نزدیک‌ترین «تا سطح» بالاتر از سطح فعلی)، بدون دوره‌های قبول‌شده یا در جریان، رتبه = گپ × وزن، با متن «پیشنهاد شده به‌خاطر …». شایستگی‌های دروازه و توصیفی پیشنهاد آموزشی نمی‌گیرند.
+5. **نمره‌ی دوره‌ی شرکت‌کننده** (D-905): هر نمره‌ی لیکرت ۱..۵ → درصد `(n/5)*100`؛ معیار «حضور» = درصد حضور = (حاضر + تأخیر) ÷ (حاضر + تأخیر + غایب)، غیبت موجه و خالی شمرده نمی‌شوند؛ میانگین وزنی = achievedPercent؛ قبولی اگر ≥ حد نصاب دوره. ساعت کسب‌شده = جمع ساعت جلسات حاضر/تأخیر، یا بدون جلسه، ساعت دوره برای قبول‌شده. «ثبت نتایج» فقط با نمره‌ی کامل همه‌ی شرکت‌کنندگان فعال.
+6. **همگام‌سازی یادگیری با پروفایل**: learningTotalHours = جمع ساعت‌ها، learningAverageScore = میانگین نمره‌ها (محاسبه‌ای از ثبت‌نام‌ها، نه ستون تکراری).
+   - **برنامه‌ریزی کلان** (D-908, D-912): پیشرفت مسیر = دوره‌های الزامی قبول‌شده ÷ کل الزامی؛ پیش‌نیاز = الزامی‌های مراحل قبل (هشدار، نه مسدود). جامعه‌ی هدف = پرونده‌های فعال شاغل یا مرخصی؛ نفر-ساعت هدف = سرانه × جامعه؛ مشارکت = افراد با ثبت‌نام فعال در اجراهای سال ÷ جامعه؛ وضعیت رنگی به نسبت زمان گذشته از سال (≥۹۰٪ انتظار سبز، ≥۶۰٪ زرد، وگرنه قرمز).
 7. **رتبه‌بندی مخزن استعداد برای پست هدف** (همه‌ی نمره‌ها ۰..۱۰۰):
    - تناسب شغل فعلی/هدف: پست یکسان = ۱۰۰؛ نبود سطح = ۴۰؛ وگرنه `100 − |اختلاف ترتیب سطح مدیریتی| × 22`.
    - آمادگی ارزیابی: نمره‌ی نهایی، وگرنه میانگین ارزیابی، وگرنه ۰.
@@ -222,7 +236,7 @@ Next.js 16 (App Router) + React 19 + JavaScript، Tailwind 4، MongoDB با Mong
 **عمومی:** `/` (انتخاب پنل) · `/auth/login` · `/auth/register` · `/auth/forgot-password` · صفحه‌ی عمومی استعلام گواهی · صفحه‌های خطا (400، 401، 403، 404، 429، 500، 502، 503، 504) با طراحی یکدست.
 
 **پنل ادمین `/admin`** (منوی کناری به همین ترتیب):
-داشبورد · مدیریت کاربران `users` · نقش‌ها و دسترسی `roles` · فیلدهای پویا `field-builder` · دسته‌ها `categories` · هلدینگ‌ها `holdings` · شرکت‌ها `companies` · ساختار سازمانی `organization/[segments|departments]` · واژگان فرد و استخدام `person-vocabulary/[kind]` · واژگان شاخص `indicator-vocabulary/[kind]` · مشخصات شغل `positions/[job-titles]` (+ نمای درختی سلسله‌مراتب) · پست‌های سازمانی `hr/work-posts` · مسیرهای ورود `hr/entry-paths` · پروفایل افراد `hr/people` · تگ‌ها `tags` (+ فیلتر افراد بر اساس تگ) · شاخص‌ها و دوره `indicators` و `jalali-periods` · اشتراک محتوا `content-sharing` · اتصال فرد و شغل `hr/assignments` · شبکه‌ی قابلیت‌ها `capability-network` · شایستگی‌ها `competencies` (+ `relations` برای سطح مورد انتظار پست و امتیاز افراد) · کانون ارزیابی: ابزارها `assessment-tools/[kind]`، کمیته‌ها `assessment-committees`، انتصاب فرد به کانون `assessment-plans`، شرکت‌کنندگان `assessment-participants`، کارنامه‌ها و نتایج `assessment-results` (ثبت / لیست / نمرات نهایی)، ارزیابی کیفیت کانون `assessment-center-evaluations` · توسعه و یادگیری `learning` (دوره‌ها، اجراها، شرکت‌کنندگان) · مخزن استعداد `talent-pool` (لیست، پرونده، نمودارها، رتبه‌بندی، گزارش مدیریتی، چاپ/CSV، گواهی) · مسیر مدیر شدن `manager-journey`.
+داشبورد · مدیریت کاربران `users` · نقش‌ها و دسترسی `roles` · فیلدهای پویا `field-builder` · دسته‌ها `categories` · هلدینگ‌ها `holdings` · شرکت‌ها `companies` · ساختار سازمانی `organization/[segments|departments]` · واژگان فرد و استخدام `person-vocabulary/[kind]` · واژگان شاخص `indicator-vocabulary/[kind]` · مشخصات شغل `positions/[job-titles]` (+ نمای درختی سلسله‌مراتب) · پست‌های سازمانی `hr/work-posts` · مسیرهای ورود `hr/entry-paths` · پروفایل افراد `hr/people` · تگ‌ها `tags` (+ فیلتر افراد بر اساس تگ) · شاخص‌ها و دوره `indicators` و `jalali-periods` · اشتراک محتوا `content-sharing` · اتصال فرد و شغل `hr/assignments` · شبکه‌ی قابلیت‌ها `capability-network` · شایستگی‌ها `competencies` (+ `relations` برای سطح مورد انتظار پست و امتیاز افراد) · کانون ارزیابی: ابزارها `assessment-tools/[kind]`، کمیته‌ها `assessment-committees`، انتصاب فرد به کانون `assessment-plans`، شرکت‌کنندگان `assessment-participants`، کارنامه‌ها و نتایج `assessment-results` (ثبت / لیست / نمرات نهایی)، ارزیابی کیفیت کانون `assessment-center-evaluations` · آموزش و توسعه: نمای کلان `learning`، برنامه‌ی سالانه `learning/plans`، مسیرهای یادگیری `learning/paths`، کاتالوگ دوره‌ها `learning/courses` (+ `coverage` الگوی آموزشی گروه‌ها)، اجرای دوره‌ها `learning/runs` (جلسات، ثبت‌نام، حضور و غیاب، ارزشیابی، لایسنس اسپات‌پلیر) · مخزن استعداد `talent-pool` (لیست، پرونده، نمودارها، رتبه‌بندی، گزارش مدیریتی، چاپ/CSV، گواهی) · مسیر مدیر شدن `manager-journey`.
 منو و داشبورد بر اساس مجوزهای نقش فیلتر می‌شوند؛ داشبورد ادمین هلدینگ/شرکت تجمیع و مقایسه‌ی شرکت‌های محدوده‌ی خود را نشان می‌دهد.
 
 **پنل ارزیاب `/assessor`:** داشبورد (برنامه‌های فعال، کارهای معوق، درصد تکمیل) · برنامه‌های تخصیص‌یافته `programs` (+ ثبت نتیجه برای هر شرکت‌کننده و ابزار) · تاریخچه‌ی ارزیابی‌های خودش `history`.
@@ -266,7 +280,7 @@ tests/ e2e/
 | 5 | منابع انسانی: پروفایل فرد (با آپلود عکس/رزومه)، انتصاب با تاریخچه، تگ درختی |
 | 6 | شایستگی‌ها، سطوح، انتظار پست، امتیاز فرد، گزارش شکاف |
 | 7 | کانون ارزیابی کامل + پنل ارزیاب |
-| 8 | توسعه و یادگیری + پیشنهاد دوره |
+| 8 | توسعه و یادگیری: کاتالوگ، اجرا و ثبت‌نام، برنامه‌ریزی کلان (مسیر، برنامه‌ی سالانه، نمای کلان)، پیشنهاد از گپ + برنامه‌ی توسعه‌ی فردی، پنل فرد، اثربخشی |
 | 9 | مخزن استعداد: پرونده، نمودارها، رتبه‌بندی، گزارش، چاپ/CSV، گواهی QR |
 | 10 | مسیر مدیر شدن، شبکه‌ی قابلیت‌ها، اشتراک محتوا |
 | 11 | پنل مشاهده‌گر + ممیزی گزارش‌ها |

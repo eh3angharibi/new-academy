@@ -75,3 +75,8 @@ export function DetailList({ items }: { items: { label: string; value: ReactNode
     </dl>
   );
 }
+
+/** «فعال» / «غیرفعال» badge for definition records. */
+export function ActiveBadge({ active }: { active: boolean }) {
+  return <Badge tone={active ? "success" : "danger"}>{active ? "فعال" : "غیرفعال"}</Badge>;
+}

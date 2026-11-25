@@ -102,3 +102,12 @@ export async function uploadResponse(
     },
   });
 }
+
+/** Removes artifacts (and stored bytes) that a record no longer points to. */
+export async function dropUploads(ids: (string | null | undefined)[]) {
+  const list = ids.filter((v): v is string => !!v);
+  if (!list.length) return;
+  const rows = await db.uploadArtifact.findMany({ where: { id: { in: list } } });
+  await db.uploadArtifact.deleteMany({ where: { id: { in: list } } });
+  await Promise.all(rows.map((r) => getStorage().remove(r.fileId)));
+}
