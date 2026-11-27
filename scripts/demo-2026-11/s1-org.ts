@@ -4,6 +4,7 @@
  */
 import { adminUser, app } from "../scenario/common";
 import { FIN, HR, LID, NOTE, P, PEOPLE, type PersonKey } from "./data";
+import { identityOf } from "./identity";
 
 export type Ctx = Record<string, string>;
 
@@ -47,11 +48,14 @@ export async function stage1(ctx: Ctx, log: (s: string) => void) {
     "کارشناس مالی": await post("fin-expert", ctx.unitFin, "کارشناس مالی", FIN, 4),
   };
 
-  // People: names as given, no national id / mobile (D-1703 auto-link never fires on them).
+  // People: names as given + fictitious, seeded identity data (D-1802).
+  const places: string[] = [];
   for (const [i, p] of PEOPLE.entries()) {
+    const id = await identityOf(p.key, i, p.family === HR ? "hr" : "fin");
+    places.push(`${p.first} ${p.last}: ${id.place}`);
     const r = await personService.create(user, personSchema.parse({
       firstName: p.first, lastName: p.last, age: p.age, employmentStatus: "employed",
-      tenureNote: `${P} — ${NOTE}`,
+      tenureNote: `${P} — ${NOTE}؛ کد ملی و موبایل ساختگی‌اند`, ...id.values,
     }));
     await db.personProfile.update({ where: { id: r.id }, data: { legacyId: `${LID}person-${p.key}` } });
     ctx[`person:${p.key}`] = r.id;
@@ -60,7 +64,7 @@ export async function stage1(ctx: Ctx, log: (s: string) => void) {
     }));
     await db.personJobAssignment.update({ where: { id: seat.id }, data: { legacyId: `${LID}seat-${p.key}` } });
   }
-  log(`ساختار: ۲ معاونت نمایشی، ۴ پست (۱ سمت هدف)، ${PEOPLE.length} پرونده با سمت جاری`);
+  log(`ساختار: ۲ معاونت نمایشی، ۴ پست (۱ سمت هدف)، ${PEOPLE.length} پرونده با سمت جاری و اطلاعات هویتی ساختگی\n   ${places.join("\n   ")}`);
 }
 
 export const personId = (ctx: Ctx, k: PersonKey) => ctx[`person:${k}`]!;
