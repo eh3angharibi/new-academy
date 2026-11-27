@@ -36,7 +36,7 @@ async function main() {
   await stage3(ctx, log);
   await stage4(ctx, log);
   const pick = Object.fromEntries(
-    Object.entries(ctx).filter(([k]) => /^(person|centre|model|course|run|idp):|^(contract|certificate|core|need|decision|postTarget)$/.test(k)),
+    Object.entries(ctx).filter(([k]) => /^(person|centre|model|course|run|idp|certificate|path):|^(contract|core|need|decision|postTarget|plan)$/.test(k)),
   );
   writeFileSync("scripts/demo-2026-11/last-run.json", JSON.stringify(pick, null, 1));
   console.log("ids → scripts/demo-2026-11/last-run.json");

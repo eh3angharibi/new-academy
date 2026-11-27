@@ -115,14 +115,38 @@ export const SCORES: Record<string, Partial<Record<PersonKey, number[]>>> = {
   },
 };
 
-/** Courses for احسان's appointment-centre gaps (audience: the centre's target seat, HR × level 2). */
+/**
+ * Demo course catalogue. The first three target احسان's appointment-centre gaps (audience HR ×
+ * level 2 = the centre's target seat, D-914; level 4 = his current seat, for the learning path).
+ * `origin`/`quarter`/`people`/`budget` are the course's row in the 1405 annual plan.
+ */
 export const COURSES = [
   { key: "relations", code: `${P}-L01`, title: `${P} — مذاکره و مدیریت روابط کارکنان (حضوری)`, delivery: "in_person", learningType: "interactive",
-    hours: 8, target: "مدیریت روابط کارکنان و مذاکره" },
+    hours: 8, family: "hr", levels: [2, 4], target: "مدیریت روابط کارکنان و مذاکره", targetScore: 65,
+    origin: "gap", quarter: 3, people: 20, budget: 240_000_000 },
   { key: "compensation", code: `${P}-L02`, title: `${P} — طراحی نظام جبران خدمات (آفلاین، اسپات‌پلیر)`, delivery: "offline", learningType: "formal",
-    hours: 6, target: "مدیریت جبران خدمات" },
+    hours: 6, family: "hr", levels: [2, 4], target: "مدیریت جبران خدمات", targetScore: 65,
+    origin: "gap", quarter: 3, people: 30, budget: 120_000_000 },
   { key: "performance", code: `${P}-L03`, title: `${P} — مدیریت عملکرد و ارزیابی شایستگی (آنلاین)`, delivery: "online", learningType: "formal",
-    hours: 6, target: "مدیریت عملکرد و ارزیابی شایستگی" },
+    hours: 6, family: "hr", levels: [2, 4], target: "مدیریت عملکرد و ارزیابی شایستگی", targetScore: 65,
+    origin: "gap", quarter: 4, people: 25, budget: 150_000_000 },
+  { key: "statements", code: `${P}-L04`, title: `${P} — تحلیل پیشرفته‌ی صورت‌های مالی (حضوری)`, delivery: "in_person", learningType: "formal",
+    hours: 12, family: "fin", levels: [3, 4], target: "تحلیل مالی و حسابداری پیشرفته", targetScore: 75,
+    origin: "path", quarter: 3, people: 15, budget: 280_000_000 },
+  { key: "modelling", code: `${P}-L05`, title: `${P} — مدل‌سازی مالی و ارزیابی پروژه (ترکیبی)`, delivery: "blended", learningType: "interactive",
+    hours: 10, family: "fin", levels: [3, 4], target: "مدل‌سازی مالی و ارزیابی پروژه", targetScore: 75,
+    origin: "path", quarter: 4, people: 15, budget: 200_000_000 },
+  { key: "leadership", code: `${P}-L06`, title: `${P} — کوچینگ رهبری تغییر (تجربی)`, delivery: "in_person", learningType: "experiential",
+    hours: 16, family: "hr", levels: [2, 3], target: "رهبری تغییر", targetScore: 80,
+    origin: "mandatory", quarter: 4, people: 12, budget: 400_000_000 },
+] as const;
+
+/** Learning paths by current seat (family × level) — courses in stages (D-908). */
+export const PATHS = [
+  { key: "hr-expert", name: `${P} — مسیر یادگیری کارشناسان منابع انسانی (نمایشی)`, family: "hr", level: 4,
+    steps: [["relations", 1, true], ["compensation", 2, true], ["performance", 3, false]] as const },
+  { key: "fin-expert", name: `${P} — مسیر یادگیری کارشناسان مالی (نمایشی)`, family: "fin", level: 4,
+    steps: [["statements", 1, true], ["modelling", 2, true]] as const },
 ] as const;
 
 /** Recommendation from the final score — the demo's own rule; in reality the integration session decides. */

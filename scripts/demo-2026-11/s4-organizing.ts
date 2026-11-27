@@ -21,6 +21,7 @@ export async function stage4(ctx: Ctx, log: (s: string) => void) {
   const { issueCertificate } = await import("../../modules/certificates/workflow");
   const PS = await import("../../modules/cores/schema");
   const { programService, saveAttendance } = await import("../../modules/cores/programs");
+  const { proposalService } = await import("../../modules/cores/proposals");
   const SS = await import("../../modules/succession/schema");
   const { needService, addCandidate, updateCandidate } = await import("../../modules/succession/service");
   const { matchNeed } = await import("../../modules/succession/matching");
@@ -31,20 +32,30 @@ export async function stage4(ctx: Ctx, log: (s: string) => void) {
   const { feedbackSchema } = await import("../../modules/system-feedback/schema");
 
   const hr = await db.jobFamily.findFirstOrThrow({ where: { name: HR } });
+  const rouhollah = personId(ctx, "rouhollah");
   const decision = await decisionService.create(user, decisionSchema.parse({
     body: "committee", familyId: hr.id, number: `${P}/ک-۱`, decidedAt: "1405/08/15",
     subject: `مصوبه‌ی نمایشی صدور گواهینامه‌ی روح‌الله کاظمی (${NOTE})`, description: NOTE,
   }));
   ctx.decision = decision.id;
 
-  const rouhollah = personId(ctx, "rouhollah");
-  const cert = await certificateService.create(user, CS.certificateSchema.parse({
-    personId: rouhollah, familyId: hr.id, level: 2, candidateId: candidateOf(ctx, "am", "rouhollah"),
-    centerHeadName: `رئیس مرکز (${P})`, centerHeadSignedAt: "1405/08/16",
-    committeeChairName: `رئیس کمیته‌ی عالی (${P})`, committeeChairSignedAt: "1405/08/16", note: NOTE,
+  // Certificates through the real issue rules: روح‌الله (appointment centre, HR × level 2) and
+  // مهدی (Chamran 1 HR, HR × level 3) — both «تأیید برای انتصاب» with the gate passed.
+  const decision2 = await decisionService.create(user, decisionSchema.parse({
+    body: "committee", familyId: hr.id, number: `${P}/ک-۲`, decidedAt: "1405/08/15",
+    subject: `مصوبه‌ی نمایشی صدور گواهینامه‌ی مهدی فرهادی (${NOTE})`, description: NOTE,
   }));
-  const { number } = await issueCertificate(user, cert.id, CS.issueSchema.parse({ decisionId: decision.id, issuedAt: "1405/08/18" }));
-  ctx.certificate = cert.id;
+  const numbers: string[] = [];
+  for (const [k, centre, level, d] of [["rouhollah", "am", 2, decision.id], ["mehdi", "ch1-hr", 3, decision2.id]] as const) {
+    const cert = await certificateService.create(user, CS.certificateSchema.parse({
+      personId: personId(ctx, k), familyId: hr.id, level, candidateId: candidateOf(ctx, centre, k),
+      centerHeadName: `رئیس مرکز (${P})`, centerHeadSignedAt: "1405/08/16",
+      committeeChairName: `رئیس کمیته‌ی عالی (${P})`, committeeChairSignedAt: "1405/08/16", note: NOTE,
+    }));
+    numbers.push((await issueCertificate(user, cert.id, CS.issueSchema.parse({ decisionId: d, issuedAt: "1405/08/18" }))).number);
+    ctx[`certificate:${k}`] = cert.id;
+  }
+  const number = numbers.join(" و ");
 
   // The core and the membership come from the issue itself (D-1013); only a program is added.
   const core = await db.expertCore.findFirst({ where: { familyId: hr.id, level: null }, include: { memberships: { where: { status: "active" } } } });
@@ -55,6 +66,18 @@ export async function stage4(ctx: Ctx, log: (s: string) => void) {
       outcomes: NOTE, inviteMembers: true,
     }));
     await saveAttendance(program.id, PS.attendanceSchema.parse({ cells: core.memberships.map((m) => ({ personId: m.personId, status: "present" })) }));
+    const decision3 = await decisionService.create(user, decisionSchema.parse({
+      body: "committee", familyId: hr.id, number: `${P}/ک-۳`, decidedAt: "1405/08/28",
+      subject: `مصوبه‌ی نمایشی تصویب پیشنهاد هسته (${NOTE})`, description: NOTE,
+    }));
+    await proposalService.create(user, PS.proposalSchema.parse({
+      coreId: core.id, programId: program.id, kind: "proposal", title: `${P} — فرم یکسان ارزیابی عملکرد برای شرکت‌ها`,
+      description: NOTE, raisedOn: "1405/08/25", status: "approved", decisionId: decision3.id, authorIds: [rouhollah],
+    }));
+    await proposalService.create(user, PS.proposalSchema.parse({
+      coreId: core.id, programId: program.id, kind: "challenge", title: `${P} — نبود داده‌ی یکپارچه‌ی جبران خدمات`,
+      description: NOTE, raisedOn: "1405/08/25", status: "referred", authorIds: [personId(ctx, "mehdi")],
+    }));
   }
 
   const need = await needService.create(user, SS.needSchema.parse({
@@ -63,9 +86,12 @@ export async function stage4(ctx: Ctx, log: (s: string) => void) {
   }));
   ctx.need = need.id;
   const matches = await matchNeed(need.id);
-  for (const m of matches) {
+  // The top-ranked holder is introduced to the council; the rest stay «واجد شرایط». No decision, no appointment.
+  for (const [i, m] of matches.entries()) {
     const id = await addCandidate(need.id, m.person.id);
-    await updateCandidate(id, SS.candidateSchema.parse({ status: "introduced", introducedAt: "1405/09/01", note: `معرفی نمایشی؛ تصمیم و انتصاب ثبت نشده — ${NOTE}` }));
+    if (i === 0) {
+      await updateCandidate(id, SS.candidateSchema.parse({ status: "introduced", introducedAt: "1405/09/01", note: `معرفی نمایشی؛ تصمیم و انتصاب ثبت نشده — ${NOTE}` }));
+    }
   }
 
   // Personal panel: the seeded demo viewer account ↔ احسان (manual link, D-1704).
@@ -88,5 +114,5 @@ export async function stage4(ctx: Ctx, log: (s: string) => void) {
       lines.push("حساب مشاهده‌گر نمونه به پرونده‌ی احسان وصل شد؛ ۱ پیام با پاسخ و ۱ نظر ستاره‌ای");
     }
   }
-  log(`ساماندهی: مصوبه‌ی نمایشی، گواهینامه‌ی ${number} برای روح‌الله، ${core ? "هسته‌ی خودکار + یک نشست" : "بدون هسته"}، نیاز جانشینی با ${matches.length} نامزدِ موتور تطبیق (معرفی‌شده، بدون انتصاب)\n   ${lines.join("\n   ")}`);
+  log(`ساماندهی: مصوبه‌ی نمایشی، گواهینامه‌های ${number} برای روح‌الله و مهدی، ${core ? "هسته‌ی خودکار + یک نشست" : "بدون هسته"}، نیاز جانشینی با ${matches.length} نامزدِ موتور تطبیق (معرفی‌شده، بدون انتصاب)\n   ${lines.join("\n   ")}`);
 }

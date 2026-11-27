@@ -27,6 +27,8 @@ export async function removeDemo() {
   const runs = (await db.learningRun.findMany({ where: { legacyId: mk }, select: { id: true } })).map((r) => r.id);
   await db.learningEnrollment.deleteMany({ where: { runId: { in: runs } } });
   await db.learningRun.deleteMany({ where: { id: { in: runs } } });
+  await db.learningPlan.deleteMany({ where: { title: { startsWith: P } } });
+  await db.learningPath.deleteMany({ where: { name: { startsWith: P } } });
   await db.learningCourse.deleteMany({ where: { legacyId: mk } });
 
   const centres = (await db.assessmentCenter.findMany({ where: { legacyId: mk }, select: { id: true } })).map((c) => c.id);
