@@ -203,6 +203,24 @@ async function validate(d: CertificateValues, exceptId?: string) {
   }
 }
 
+/**
+ * The prerequisites (D-1006) re-checked against the result as it is now, at issue time: the linked
+ * result may have been reopened or changed since the pending certificate was saved. Returns the
+ * failed checks' labels when no override reason was recorded, else an empty list.
+ */
+export async function unmetIssueChecks(c: {
+  familyId: string;
+  level: number;
+  candidateId: string | null;
+  overrideReason: string | null;
+}): Promise<string[]> {
+  if (c.overrideReason?.trim()) return [];
+  const candidate = c.candidateId
+    ? await db.assessmentCandidate.findUnique({ where: { id: c.candidateId }, ...candidateSelect })
+    : null;
+  return failedChecks(issueChecks(c, sourceOf(candidate))).map((x) => x.label);
+}
+
 const toData = (d: CertificateValues) => ({
   personId: d.personId,
   familyId: d.familyId,

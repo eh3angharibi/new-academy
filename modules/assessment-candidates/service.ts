@@ -94,7 +94,11 @@ export async function getCandidateDto(id: string) {
 async function validate(d: CandidateValues, exceptId?: string) {
   const center = await db.assessmentCenter.findUnique({
     where: { id: d.centerId },
-    select: { status: true, entryPathId: true, team: { select: { assessorId: true, role: true } } },
+    select: {
+      status: true,
+      entryPathId: true,
+      team: { select: { assessorId: true, role: true, assessor: { select: { personId: true } } } },
+    },
   });
   if (!center) throw badRequest("کانون معتبر نیست", { centerId: "کانون یافت نشد" });
   if (!exceptId && (center.status === "closed" || center.status === "cancelled")) {
@@ -125,6 +129,12 @@ async function validate(d: CandidateValues, exceptId?: string) {
     if (!member || !RATING_ROLES.includes(member.role as never)) {
       throw badRequest("فقط سرارزیاب، ارزیاب یا روانشناسِ تیم همین کانون تخصیص داده می‌شود", {
         [`assessors.${i}.assessorId`]: "عضو ارزیاب تیم این کانون نیست",
+      });
+    }
+    // Conflict of interest at its plainest (DOMAIN ۵): an assessor never rates their own record.
+    if (member.assessor.personId === d.personId) {
+      throw badRequest("ارزیاب نمی‌تواند ارزیاب پرونده‌ی خودش باشد", {
+        [`assessors.${i}.assessorId`]: "همین فرد است",
       });
     }
   });

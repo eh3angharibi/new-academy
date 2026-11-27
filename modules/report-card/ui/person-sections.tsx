@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { StatTile } from "@/components/charts/tiles";
 import { Badge } from "@/components/ui/layout";
+import { Table, TableFrame } from "@/components/ui/table";
 import { formatDateFa } from "@/lib/date-fa";
 import { toPersianDigits } from "@/lib/normalize";
 import { CERTS_HREF } from "@/modules/certificates/kinds";
@@ -30,30 +31,26 @@ function SubTable({
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">{title}</h3>
       {rows.length ? (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-muted text-xs text-muted-foreground">
+        <TableFrame>
+          <Table>
+            <thead>
               <tr>
                 {head.map((h) => (
-                  <th key={h} className="p-2 text-start font-medium">
-                    {h}
-                  </th>
+                  <th key={h}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((cells, i) => (
-                <tr key={i} className="border-t border-border tabular-nums">
+                <tr key={i} className="tabular-nums">
                   {cells.map((c, j) => (
-                    <td key={j} className="p-2">
-                      {c}
-                    </td>
+                    <td key={j}>{c}</td>
                   ))}
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </Table>
+        </TableFrame>
       ) : (
         <p className="text-sm text-muted-foreground">{empty}</p>
       )}
@@ -103,7 +100,7 @@ export function LearningPart({ s }: { s: LearningSection }) {
         empty="هنوز در دوره‌ای ثبت‌نام نشده است."
       />
       <SubTable
-        title="دوره‌های پیشنهادی برای کسری‌های شایستگی"
+        title="دوره‌های پیشنهادی برای گپ‌ها (آخرین نتیجه‌ی نهایی‌شده، با «حداقل گپ» هر دوره)"
         head={["دوره", "نوع", "ساعت", "کسری‌هایی که پوشش می‌دهد"]}
         rows={s.suggestions.map((c) => [
           link(`${COURSES_HREF}/${c.courseId}`, c.title),
@@ -111,7 +108,7 @@ export function LearningPart({ s }: { s: LearningSection }) {
           fa(c.hours),
           c.gaps.map((g) => `${g.name} (${toPersianDigits(g.gap)})`).join("، "),
         ])}
-        empty="کسری شایستگی بدون دوره‌ی گذرانده‌نشده‌ای نیست (یا برای این کسری‌ها در کاتالوگ دوره‌ای تعریف نشده)."
+        empty="دوره‌ای پیشنهاد نمی‌شود: گپ از «حداقل گپ» دوره‌ها بیشتر نیست، یا دوره‌ی متناسب در کاتالوگ نیست (جزئیات در پروفایل فرد)."
       />
     </div>
   );

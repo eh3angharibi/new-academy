@@ -13,7 +13,7 @@ import { setUiPref, UI_PREFS } from "@/lib/ui-prefs";
 import { useUiPref } from "@/lib/ui-prefs-client";
 import { cn } from "@/lib/utils";
 import { HeaderClock } from "./header-clock";
-import { NAV, type NavItem } from "./nav";
+import { isNavFolder, NAV, type NavEntry, type NavItem } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 
 type ShellProps = {
@@ -41,15 +41,25 @@ export function AppShell({ panel, title, allowedHrefs, user, otherPanels, childr
   };
   const allowed = new Set(allowedHrefs);
   // Keep groups that are not built yet (no items); hide groups whose items the user may not open.
+  // A parent the user may not open still lets its allowed sub-pages through, one level up.
+  // A sub-heading is kept only while at least one of its pages is allowed.
+  const visible = (items: NavEntry[]): NavEntry[] =>
+    items.flatMap((e): NavEntry[] => {
+      const children = (e.children ?? []).filter((c) => allowed.has(c.href));
+      if (isNavFolder(e)) return children.length ? [{ ...e, children }] : [];
+      return allowed.has(e.href) ? [{ ...e, children }] : children;
+    });
   const sections = NAV[panel]
-    .map((s) => ({ ...s, items: s.items.filter((i) => allowed.has(i.href)), planned: s.items.length === 0 }))
+    .map((s) => ({ ...s, items: visible(s.items), planned: s.items.length === 0 }))
     .filter((s) => s.planned || s.items.length > 0);
+  const hrefsOf = (items: NavEntry[]) =>
+    items.flatMap((e) => [...(isNavFolder(e) ? [] : [e.href]), ...(e.children ?? []).map((c) => c.href)]);
   const root = `/${panel}`;
   const matches = (href: string) =>
     href === root ? pathname === root : pathname === href || pathname.startsWith(`${href}/`);
   // Only the most specific match is active (e.g. /admin/learning/courses, not also /admin/learning).
   const activeHref = sections
-    .flatMap((s) => s.items.map((i) => i.href))
+    .flatMap((s) => hrefsOf(s.items))
     .filter(matches)
     .sort((a, b) => b.length - a.length)[0];
   const isActive = (href: string) => href === activeHref;
@@ -82,16 +92,36 @@ export function AppShell({ panel, title, allowedHrefs, user, otherPanels, childr
     </Link>
   );
 
+  // An item with sub-pages: the page (or a label-only sub-heading), then its sub-pages indented
+  // on a guide line.
+  const entry = (e: NavEntry) => {
+    if (!e.children?.length) return isNavFolder(e) ? null : link(e);
+    const Icon = e.icon;
+    return (
+      <div key={isNavFolder(e) ? e.label : e.href} className="flex flex-col gap-1">
+        {isNavFolder(e) ? (
+          <p className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-muted-foreground">
+            <Icon className="size-4 shrink-0" aria-hidden />
+            {e.label}
+          </p>
+        ) : (
+          link(e)
+        )}
+        <div className="ms-5 flex flex-col gap-1 border-s border-border ps-2">{e.children.map(link)}</div>
+      </div>
+    );
+  };
+
   const sidebar = (
     <nav aria-label="منوی اصلی" className="flex flex-col gap-1 p-3">
       {sections.map(({ key, title: groupTitle, icon: GroupIcon, items }) =>
         !groupTitle ? (
           <div key={key} className="flex flex-col gap-1">
-            {items.map(link)}
+            {items.map(entry)}
           </div>
         ) : (
           // Collapsed by default; only the group holding the current page starts open.
-          <details key={key} open={items.some((i) => isActive(i.href))} className="group/section mt-2">
+          <details key={key} open={hrefsOf(items).some(isActive)} className="group/section mt-2">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-muted-foreground select-none hover:bg-surface-muted [&::-webkit-details-marker]:hidden">
               {GroupIcon && <GroupIcon className="size-4 shrink-0" aria-hidden />}
               <span className="flex-1">{groupTitle}</span>
@@ -102,7 +132,7 @@ export function AppShell({ panel, title, allowedHrefs, user, otherPanels, childr
             </summary>
             <div className="mt-1 flex flex-col gap-1 ps-3">
               {items.length > 0 ? (
-                items.map(link)
+                items.map(entry)
               ) : (
                 <p className="px-3 py-1.5 text-xs text-muted-foreground/70">به‌زودی</p>
               )}

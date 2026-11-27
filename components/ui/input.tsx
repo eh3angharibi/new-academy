@@ -1,12 +1,16 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-/** The single field style shared by every text-like control. */
+/**
+ * The single field style shared by every text-like control. An LTR field (numbers, codes, mobile,
+ * email, password) inside the RTL page keeps its digits in order but lines up with the Persian
+ * fields on the right edge (D-1502).
+ */
 export const fieldClass =
-  "w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus:border-primary focus:outline-none focus:ring-4 focus:ring-ring disabled:cursor-not-allowed disabled:bg-surface-muted aria-[invalid=true]:border-danger data-[invalid=true]:border-danger";
+  "w-full rounded-lg border border-border bg-surface px-3 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus:border-primary focus:outline-none focus:ring-4 focus:ring-ring disabled:cursor-not-allowed disabled:bg-surface-muted aria-[invalid=true]:border-danger data-[invalid=true]:border-danger [[dir=rtl]_&[dir=ltr]]:text-right";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <input className={cn(fieldClass, "h-10", className)} {...props} />;
+  return <input className={cn(fieldClass, "h-control", className)} {...props} />;
 }
 
 export function Textarea({ className, rows = 4, ...props }: ComponentProps<"textarea">) {

@@ -41,7 +41,7 @@ export default async function PlansPage() {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {plans.map((p) => (
             <Link key={p.id} href={`${PLANS_HREF}/${p.id}`} className="group">
-              <Card className="h-full transition group-hover:border-primary/50">
+              <Card className="h-full transition group-hover:border-primary/60 group-hover:shadow-md">
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-3xl font-black tabular-nums text-primary">
                     {toPersianDigits(p.year)}

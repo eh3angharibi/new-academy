@@ -150,8 +150,8 @@ export const resultsRoute = {
       summary: "ثبت نتایج دوره",
     };
   }),
-  DELETE: runAction(none, async (id) => {
-    await reopenRun(id);
+  DELETE: runAction(none, async (id, _b, user) => {
+    await reopenRun(id, user.id);
     return { message: "نتایج بازگشایی شد", summary: "بازگشایی نتایج دوره" };
   }),
 };
@@ -167,7 +167,7 @@ export const enrollmentRoute = {
   PUT: handle(async (req: Request, ctx: Ctx) => {
     const user = await requireAccess(req, rule);
     const id = await idOf(ctx);
-    const item = await updateEnrollment(id, await parseBody(req, enrollmentSchema));
+    const item = await updateEnrollment(id, await parseBody(req, enrollmentSchema), user.id);
     await logAdminChange({
       actor: user,
       action: "update",
@@ -182,7 +182,7 @@ export const enrollmentRoute = {
     const id = await idOf(ctx);
     const item = await getEnrollment(id);
     if (!item) throw notFound();
-    await removeEnrollment(id);
+    await removeEnrollment(id, user.id);
     await logAdminChange({
       actor: user,
       action: "delete",

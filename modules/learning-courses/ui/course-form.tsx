@@ -24,6 +24,7 @@ import {
   COURSES_HREF,
   CRITERION_SOURCES,
   DEFAULT_CRITERIA,
+  DEFAULT_MIN_GAP,
   DEFAULT_PASS_THRESHOLD,
   DELIVERY_MODES,
   LEARNING_TYPES,
@@ -135,6 +136,7 @@ export function CourseForm({
         description: item?.description ?? "",
         syllabus: item?.syllabus ?? "",
         passThreshold: String(item?.passThreshold ?? DEFAULT_PASS_THRESHOLD),
+        minGap: String(item?.minGap ?? DEFAULT_MIN_GAP),
         familyIds: item?.families.map((f) => f.id) ?? [],
         levels: item?.levels.map(String) ?? [],
         syllabusFileId: item?.syllabusFile?.id ?? "",
@@ -220,6 +222,14 @@ export function CourseForm({
         title="شایستگی‌های هدف"
         hint="مبنای پیشنهاد آموزش بر اساس گپ کانون: افرادی که در این شایستگی‌ها گپ دارند این دوره را پیشنهاد می‌گیرند"
       />
+      <FormGrid>
+        <NumberField
+          name="minGap"
+          label="حداقل گپ برای پیشنهاد"
+          hint="دوره فقط به کسی پیشنهاد می‌شود که گپش (مورد انتظار − توافقی، ۰ تا ۱۰۰) در شایستگی هدف بیشتر از این عدد باشد؛ گپ برابر با آن پیشنهاد نمی‌گیرد."
+          required
+        />
+      </FormGrid>
       <RowListField
         name="competencies"
         label="شایستگی‌ها"

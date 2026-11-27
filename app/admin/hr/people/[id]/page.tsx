@@ -7,7 +7,11 @@ import { can, requirePage } from "@/lib/access";
 import { ASSIGNMENTS_HREF } from "@/modules/assignments/constants";
 import { assignmentService } from "@/modules/assignments/service";
 import { AssignmentTable } from "@/modules/assignments/ui/assignment-table";
+import { developmentNeeds } from "@/modules/development-plans/service";
+import { DevelopmentNeeds } from "@/modules/development-plans/ui/development-needs";
 import { PEOPLE_API, PEOPLE_HREF } from "@/modules/people/constants";
+import { personAccount } from "@/modules/person-accounts/service";
+import { AccountLink } from "@/modules/person-accounts/ui/account-link";
 import { personService } from "@/modules/people/service";
 import { PersonDetails } from "@/modules/people/ui/person-details";
 import { personTimeline } from "@/modules/person-events/service";
@@ -19,9 +23,15 @@ export default async function PersonShowPage({ params }: PageProps<"/admin/hr/pe
   const person = await personService.get(user, (await params).id).catch(() => null);
   if (!person) notFound();
   const canSeeResults = can(user, "admin.assessment_center");
-  const [history, events] = await Promise.all([
+  // Gap-based recommendations and the IDP (8c): learning or assessment readers only (D-916).
+  const canSeeNeeds = canSeeResults || can(user, "admin.learning_development");
+  // The personal-panel account link is account management (D-1704).
+  const canLinkAccount = can(user, "admin.users");
+  const [history, events, needs, account] = await Promise.all([
     assignmentService.list(user, new URLSearchParams({ personId: person.id })),
     personTimeline(person.id, canSeeResults),
+    canSeeNeeds ? developmentNeeds(person.id, user) : null,
+    canLinkAccount ? personAccount(person.id) : null,
   ]);
   return (
     <>
@@ -62,6 +72,18 @@ export default async function PersonShowPage({ params }: PageProps<"/admin/hr/pe
         </div>
         <AssignmentTable rows={history} />
       </Card>
+      {canLinkAccount && (
+        <Card className="mt-4">
+          <CardTitle>حساب کاربری پنل شخصی</CardTitle>
+          <AccountLink personId={person.id} account={account} />
+        </Card>
+      )}
+      {needs && (
+        <Card className="mt-4">
+          <CardTitle>گپ‌های نیازمند توسعه و دوره‌های پیشنهادی</CardTitle>
+          <DevelopmentNeeds personId={person.id} data={needs} />
+        </Card>
+      )}
       <Card className="mt-4">
         <CardTitle>رویدادها در مرکز</CardTitle>
         <Timeline events={events} />

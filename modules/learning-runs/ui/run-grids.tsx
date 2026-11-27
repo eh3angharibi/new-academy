@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useFormContext } from "react-hook-form";
 import { ResourceForm } from "@/components/form/resource-form";
 import { fieldClass } from "@/components/ui/input";
+import { Table, TableFrame } from "@/components/ui/table";
 import { formatDateFa } from "@/lib/date-fa";
 import { toPersianDigits } from "@/lib/normalize";
 import { cn } from "@/lib/utils";
@@ -22,7 +23,11 @@ function CellSelect({
 }) {
   const { register } = useFormContext();
   return (
-    <select {...register(name)} aria-label={label} className={cn(fieldClass, "h-9 min-w-20 px-2 text-xs")}>
+    <select
+      {...register(name)}
+      aria-label={label}
+      className={cn(fieldClass, "h-control-sm min-w-20 px-2 text-xs")}
+    >
       <option value="">—</option>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -42,22 +47,20 @@ function Grid({
   rows: { key: string; name: string; cells: ReactNode[] }[];
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
-        <thead className="bg-surface-muted text-xs text-muted-foreground">
+    <TableFrame>
+      <Table>
+        <thead>
           <tr>
-            <th className="sticky start-0 bg-surface-muted p-2 text-start font-medium">نام</th>
+            <th className="sticky start-0 bg-surface-muted">نام</th>
             {heads.map((h, i) => (
-              <th key={i} className="p-2 text-start font-medium">
-                {h}
-              </th>
+              <th key={i}>{h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.key} className="border-t border-border">
-              <td className="sticky start-0 whitespace-nowrap bg-surface p-2 font-medium">{r.name}</td>
+            <tr key={r.key}>
+              <td className="sticky start-0 whitespace-nowrap bg-surface font-medium">{r.name}</td>
               {r.cells.map((c, i) => (
                 <td key={i} className="p-1.5">
                   {c}
@@ -66,8 +69,8 @@ function Grid({
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
+    </TableFrame>
   );
 }
 

@@ -13,6 +13,7 @@ import { ResourceForm } from "@/components/form/resource-form";
 import { FormGrid } from "@/components/ui/form-field";
 import { fieldClass } from "@/components/ui/input";
 import type { SelectOption } from "@/components/ui/select";
+import { Table, TableFrame } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import {
   ATTENDEE_STATUSES,
@@ -83,7 +84,11 @@ const ATTENDEE_OPTIONS = optionsOf(ATTENDEE_STATUSES);
 function StatusCell({ name, label }: { name: string; label: string }) {
   const { register } = useFormContext();
   return (
-    <select {...register(name)} aria-label={label} className={cn(fieldClass, "h-9 min-w-28 px-2 text-xs")}>
+    <select
+      {...register(name)}
+      aria-label={label}
+      className={cn(fieldClass, "h-control-sm min-w-28 px-2 text-xs")}
+    >
       <option value="">دعوت نشده</option>
       {ATTENDEE_OPTIONS.map((o) => (
         <option key={o.value} value={o.value}>
@@ -123,20 +128,20 @@ export function AttendanceForm({ program, members }: { program: ProgramDto; memb
       {people.length === 0 ? (
         <p className="text-sm text-muted-foreground">این هسته عضوی ندارد.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full text-sm">
+        <TableFrame>
+          <Table>
             <tbody>
               {people.map(([personId, name], i) => (
-                <tr key={personId} className="border-t border-border first:border-t-0">
-                  <td className="p-2 font-medium">{name}</td>
+                <tr key={personId} className="first:border-t-0">
+                  <td className="font-medium">{name}</td>
                   <td className="p-1.5">
                     <StatusCell name={`cells.${i}.status`} label={name} />
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </Table>
+        </TableFrame>
       )}
     </ResourceForm>
   );

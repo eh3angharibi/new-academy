@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Modal } from "./modal";
 import { EmptyState } from "./states";
+import { Table, TableFrame } from "./table";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -174,7 +175,7 @@ export function DataTable<T>({
             onChange={(e) => setGlobalFilter(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label="جست‌وجو در جدول"
-            className={cn(fieldClass, "h-10 ps-9")}
+            className={cn(fieldClass, "h-control ps-9")}
           />
         </div>
         <div className="ms-auto flex flex-wrap items-center gap-2">
@@ -193,18 +194,15 @@ export function DataTable<T>({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-        <table className="w-full min-w-max text-sm">
-          <thead className="bg-surface-muted text-muted-foreground">
+      <TableFrame>
+        <Table className="min-w-max">
+          <thead>
             {table.getHeaderGroups().map((hg) => (
               <tr key={hg.id}>
                 {hg.headers.map((h) => {
                   const sorted = h.column.getIsSorted();
                   return (
-                    <th
-                      key={h.id}
-                      className={cn("px-3 py-2.5 text-start font-medium", h.column.columnDef.meta?.className)}
-                    >
+                    <th key={h.id} className={h.column.columnDef.meta?.className}>
                       {h.isPlaceholder ? null : h.column.getCanSort() ? (
                         <button
                           type="button"
@@ -231,12 +229,9 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="border-t border-border hover:bg-surface-muted/50">
+              <tr key={row.id} className="hover:bg-surface-muted/50">
                 {row.getVisibleCells().map((cell) => (
-                  <td
-                    key={cell.id}
-                    className={cn("px-3 py-2.5 align-middle", cell.column.columnDef.meta?.className)}
-                  >
+                  <td key={cell.id} className={cell.column.columnDef.meta?.className}>
                     {cell.column.id === primaryId ? (
                       <button
                         type="button"
@@ -254,9 +249,9 @@ export function DataTable<T>({
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
         {total === 0 && <EmptyState title={globalFilter ? "نتیجه‌ای یافت نشد" : emptyMessage} />}
-      </div>
+      </TableFrame>
 
       {pageCount > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">

@@ -48,3 +48,6 @@ next-env.d.ts
 /playwright-report
 /test-results
 /e2e/.auth
+
+# demo scenario output (ids of the last run)
+/scripts/demo-2026-11/last-run.json

@@ -137,7 +137,7 @@ export function OrgTree({ units, selectedId }: { units: OrgUnitDto[]; selectedId
           onChange={(e) => setQuery(e.target.value)}
           placeholder="جست‌وجوی واحد…"
           aria-label="جست‌وجو در ساختار سازمانی"
-          className={cn(fieldClass, "h-9 ps-9")}
+          className={cn(fieldClass, "h-control ps-9")}
         />
       </div>
       <nav aria-label="ساختار سازمانی" className="max-h-[70vh] overflow-y-auto">

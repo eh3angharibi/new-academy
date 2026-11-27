@@ -161,16 +161,28 @@ export async function saveIntegration(candidateId: string, v: IntegrationValues,
 
   const cur = await db.assessmentCandidate.findUnique({
     where: { id: candidateId },
-    select: { status: true },
+    select: { status: true, center: { select: { status: true } } },
   });
+  // A cancelled centre yields no result: it would be the «latest result» of the report card and
+  // succession while IDP recommendations ignore it (D-913).
+  if (v.finalize && cur!.center.status === "cancelled") {
+    throw conflict("کانون لغو شده است؛ نتیجه‌ی آن نهایی نمی‌شود");
+  }
   const status = v.finalize
     ? "finalized"
     : ["nominated", "invited", "present"].includes(cur!.status)
       ? "assessed"
       : cur!.status;
-  await db.$transaction([
-    db.assessmentProfileItem.deleteMany({ where: { candidateId } }),
-    db.assessmentProfileItem.createMany({
+  await db.$transaction(async (tx) => {
+    // Saved only while still not finalized: a concurrent «نهایی‌سازی» cannot overwrite the locked
+    // profile or write a second «نتیجه نهایی شد» event.
+    const { count } = await tx.assessmentCandidate.updateMany({
+      where: { id: candidateId, finalizedAt: null },
+      data: { updatedAt: new Date() },
+    });
+    if (!count) throw conflict("نتیجه هم‌زمان نهایی شده است؛ صفحه را تازه کنید");
+    await tx.assessmentProfileItem.deleteMany({ where: { candidateId } });
+    await tx.assessmentProfileItem.createMany({
       data: items
         .filter((i) => i.consensusScore !== null || i.passed !== null || i.note)
         .map((i) => ({
@@ -181,8 +193,8 @@ export async function saveIntegration(candidateId: string, v: IntegrationValues,
           note: i.note,
           expectedScore: i.k.expectedScore,
         })),
-    }),
-    db.assessmentCandidate.update({
+    });
+    await tx.assessmentCandidate.update({
       where: { id: candidateId },
       data: {
         ...computed,
@@ -195,8 +207,8 @@ export async function saveIntegration(candidateId: string, v: IntegrationValues,
         status,
         ...(v.finalize ? { finalizedAt: new Date(), finalizedById: user.id } : {}),
       },
-    }),
-  ]);
+    });
+  });
   if (v.finalize) await recordResultEvent(candidateId, "result_finalized", user.id);
   return getIntegration(candidateId);
 }
@@ -208,10 +220,12 @@ export async function reopenIntegration(candidateId: string, user: CurrentUser) 
     select: { finalizedAt: true },
   });
   if (!c?.finalizedAt) throw conflict("نتیجه‌ی این فرد نهایی نشده است");
-  await db.assessmentCandidate.update({
-    where: { id: candidateId },
+  // Only the finalization that was read is undone (no second «بازگشایی» event on a double submit).
+  const { count } = await db.assessmentCandidate.updateMany({
+    where: { id: candidateId, finalizedAt: c.finalizedAt },
     data: { finalizedAt: null, finalizedById: null, status: "assessed" },
   });
+  if (!count) throw conflict("نتیجه هم‌زمان تغییر کرده است؛ صفحه را تازه کنید");
   await recordResultEvent(candidateId, "result_reopened", user.id);
   return getIntegration(candidateId);
 }

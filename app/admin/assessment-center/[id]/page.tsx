@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { DeleteButton } from "@/components/resource/row-actions";
 import { LinkButton } from "@/components/ui/button";
+import { can } from "@/lib/access";
 import { AddIcon, BackIcon, EditIcon, UsersIcon } from "@/components/ui/icons";
 import { Card, CardTitle, PageHeader } from "@/components/ui/layout";
 import { candidateService } from "@/modules/assessment-candidates/service";
@@ -15,6 +16,8 @@ import {
 import { centerItemPage } from "@/modules/assessment-centers/ui/page-context";
 import { criterionAverages, reviewService } from "@/modules/center-reviews/service";
 import { CriterionBars, ReviewTable } from "@/modules/center-reviews/ui/review-parts";
+import { centreFinanceDto } from "@/modules/assessment-finance/costs";
+import { FinanceSection } from "@/modules/assessment-finance/ui/finance-section";
 
 function Section({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
@@ -31,9 +34,12 @@ function Section({ title, actions, children }: { title: string; actions?: ReactN
 export default async function CenterPage({ params }: PageProps<"/admin/assessment-center/[id]">) {
   const { user, item } = await centerItemPage((await params).id);
   const q = new URLSearchParams({ centerId: item.id });
-  const [candidates, reviews] = await Promise.all([
+  // Finance is loaded (and shown) only for `admin.assessment_finance` (D-1407).
+  const finance = can(user, "admin.assessment_finance");
+  const [candidates, reviews, money] = await Promise.all([
     candidateService.list(user, q),
     reviewService.list(user, q),
+    finance ? centreFinanceDto(item.id) : null,
   ]);
   const base = `${AC_HREF}/${item.id}`;
   return (
@@ -108,6 +114,8 @@ export default async function CenterPage({ params }: PageProps<"/admin/assessmen
           <ReviewTable centerId={item.id} rows={reviews} />
         </div>
       </Section>
+
+      {money && <FinanceSection centerId={item.id} f={money} />}
     </>
   );
 }

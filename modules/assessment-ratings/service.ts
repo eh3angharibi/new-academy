@@ -24,41 +24,43 @@ const competencyInclude = {
 } as const;
 
 /** Everything about a candidate the sheet and the integration page need. */
+const candidateInclude = {
+  person: { select: { firstName: true, lastName: true } },
+  targetJobTitle: { select: { name: true } },
+  targetUnit: { select: { name: true } },
+  competencyModel: {
+    select: {
+      name: true,
+      version: true,
+      items: {
+        select: {
+          competencyId: true,
+          weight: true,
+          isRequired: true,
+          expectedScore: true,
+          sortOrder: true,
+        },
+      },
+    },
+  },
+  center: {
+    include: {
+      exercises: {
+        orderBy: { sortOrder: "asc" },
+        include: {
+          tool: { select: { name: true, method: true } },
+          competencies: { include: { competency: { include: competencyInclude } } },
+        },
+      },
+    },
+  },
+  assessors: { include: { assessor: { select: { id: true, firstName: true, lastName: true } } } },
+} as const;
+
 export async function loadCandidate(candidateId: string) {
   const c = await db.assessmentCandidate.findUnique({
     where: { id: candidateId },
-    include: {
-      person: { select: { firstName: true, lastName: true } },
-      targetJobTitle: { select: { name: true } },
-      targetUnit: { select: { name: true } },
-      competencyModel: {
-        select: {
-          name: true,
-          version: true,
-          items: {
-            select: {
-              competencyId: true,
-              weight: true,
-              isRequired: true,
-              expectedScore: true,
-              sortOrder: true,
-            },
-          },
-        },
-      },
-      center: {
-        include: {
-          exercises: {
-            orderBy: { sortOrder: "asc" },
-            include: {
-              tool: { select: { name: true, method: true } },
-              competencies: { include: { competency: { include: competencyInclude } } },
-            },
-          },
-        },
-      },
-      assessors: { include: { assessor: { select: { id: true, firstName: true, lastName: true } } } },
-    },
+    include: candidateInclude,
   });
   if (!c) throw notFound();
   return c;
@@ -210,12 +212,23 @@ export async function myCandidates(assessorId: string): Promise<MyCandidate[]> {
     where: { assessorId, hasConflict: false, candidate: { center: { status: { not: "cancelled" } } } },
     select: { candidateId: true },
   });
-  const fallback = await defaultScale();
+  const ids = links.map((l) => l.candidateId);
+  // One query for all candidates and one for all rating counts (not one pair per candidate).
+  const [fallback, rows, counts] = await Promise.all([
+    defaultScale(),
+    db.assessmentCandidate.findMany({ where: { id: { in: ids } }, include: candidateInclude }),
+    db.assessmentRating.groupBy({
+      by: ["candidateId"],
+      where: { candidateId: { in: ids }, assessorId },
+      _count: { _all: true },
+    }),
+  ]);
+  const filledOf = new Map(counts.map((r) => [r.candidateId, r._count._all]));
   const out: MyCandidate[] = [];
-  for (const { candidateId } of links) {
-    const c = await loadCandidate(candidateId);
+  for (const c of rows) {
+    const candidateId = c.id;
     const cells = sheetExercises(c, fallback).reduce((n, e) => n + e.competencies.length, 0);
-    const filled = await db.assessmentRating.count({ where: { candidateId, assessorId } });
+    const filled = filledOf.get(candidateId) ?? 0;
     out.push({
       candidateId,
       fullName: fullName(c.person),

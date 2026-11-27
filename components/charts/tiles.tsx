@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { IconType } from "@/components/ui/icons";
-import { Badge } from "@/components/ui/layout";
+import { Badge, linkCardClass } from "@/components/ui/layout";
 import { formatNumberFa } from "@/lib/date-fa";
 import { cn } from "@/lib/utils";
 import { MAX_SERIES, type SharePart } from "./share";
@@ -19,17 +19,19 @@ const fa = (n: number | null) => formatNumberFa(n);
 export type MeterTone = "success" | "warning" | "danger" | "neutral";
 export type MeterValue = { actual: number; target: number | null; percent: number | null; tone: MeterTone };
 
-const BAR: Record<MeterTone, string> = {
+export type TrackTone = "primary" | "success" | "warning" | "danger";
+
+const TRACK: Record<TrackTone, string> = {
+  primary: "bg-primary",
   success: "bg-success",
   warning: "bg-warning",
   danger: "bg-danger",
-  neutral: "bg-primary",
 };
 
 function Frame({ href, children }: { href?: string; children: ReactNode }) {
   const cls = "flex h-full flex-col gap-2 rounded-xl border border-border bg-surface p-4";
   return href ? (
-    <Link href={href} className={cn(cls, "transition hover:border-primary hover:shadow-sm")}>
+    <Link href={href} className={cn(cls, linkCardClass)}>
       {children}
     </Link>
   ) : (
@@ -53,18 +55,32 @@ function Head({ label, icon: Icon, badge }: { label: string; icon?: IconType; ba
   );
 }
 
-/** Thin progress track, 0..100 (clamped). */
+/**
+ * The one thin progress track, 0..100 (clamped), for every progress/target bar in the app.
+ * With `label` it is an accessible progressbar; without, decoration next to a visible number.
+ */
 export function ProgressTrack({
   percent,
-  className = "bg-primary",
+  tone = "primary",
+  label,
 }: {
   percent: number;
-  className?: string;
+  tone?: TrackTone;
+  label?: string;
 }) {
+  const a11y = label
+    ? {
+        role: "progressbar",
+        "aria-label": label,
+        "aria-valuenow": percent,
+        "aria-valuemin": 0,
+        "aria-valuemax": 100,
+      }
+    : { "aria-hidden": true };
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted" aria-hidden>
+    <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted" {...a11y}>
       <div
-        className={cn("h-full rounded-full", className)}
+        className={cn("h-full rounded-full", TRACK[tone])}
         style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
       />
     </div>
@@ -138,7 +154,7 @@ export function Meter({
       </div>
       {metric.target !== null ? (
         <>
-          <ProgressTrack percent={metric.percent ?? 0} className={BAR[tone]} />
+          <ProgressTrack percent={metric.percent ?? 0} tone={tone === "neutral" ? "primary" : tone} />
           <span className="text-xs text-muted-foreground">
             هدف: {fa(metric.target)} {unit}
           </span>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Badge, DetailList } from "@/components/ui/layout";
+import { Table, TableFrame } from "@/components/ui/table";
 import { formatDateFa } from "@/lib/date-fa";
 import { toPersianDigits } from "@/lib/normalize";
 import { COMPETENCY_CATEGORIES } from "@/modules/competencies/categories";
@@ -46,21 +47,21 @@ export function ModelItems({ m }: { m: CompetencyModelDto }) {
               {toPersianDigits(g.items.length)} شایستگی
             </span>
           </h3>
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full text-sm">
-              <thead className="bg-surface-muted text-xs text-muted-foreground">
+          <TableFrame>
+            <Table>
+              <thead>
                 <tr>
-                  <th className="p-2 text-start font-medium">شایستگی</th>
-                  <th className="p-2 text-start font-medium">سنجش</th>
-                  <th className="p-2 text-start font-medium">مورد انتظار</th>
-                  <th className="p-2 text-start font-medium">وزن</th>
-                  <th className="p-2 text-start font-medium">الزامی</th>
+                  <th>شایستگی</th>
+                  <th>سنجش</th>
+                  <th>مورد انتظار</th>
+                  <th>وزن</th>
+                  <th>الزامی</th>
                 </tr>
               </thead>
               <tbody>
                 {g.items.map((it) => (
-                  <tr key={it.competencyId} className="border-t border-border">
-                    <td className="p-2">
+                  <tr key={it.competencyId}>
+                    <td>
                       {it.name}
                       {!it.isActive && (
                         <Badge tone="danger" className="ms-2">
@@ -68,15 +69,15 @@ export function ModelItems({ m }: { m: CompetencyModelDto }) {
                         </Badge>
                       )}
                     </td>
-                    <td className="p-2">{scoringBadge(it)}</td>
-                    <td className="p-2 tabular-nums">{expectedText(it)}</td>
-                    <td className="p-2 tabular-nums">{toPersianDigits(it.weight)}</td>
-                    <td className="p-2">{it.isRequired ? "بله" : "اختیاری"}</td>
+                    <td>{scoringBadge(it)}</td>
+                    <td className="tabular-nums">{expectedText(it)}</td>
+                    <td className="tabular-nums">{toPersianDigits(it.weight)}</td>
+                    <td>{it.isRequired ? "بله" : "اختیاری"}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </Table>
+          </TableFrame>
         </section>
       ))}
     </div>

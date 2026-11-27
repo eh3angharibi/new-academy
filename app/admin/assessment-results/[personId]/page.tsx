@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { LinkButton } from "@/components/ui/button";
+import { buttonVariants, LinkButton } from "@/components/ui/button";
 import { BackIcon, DownloadIcon, UserIcon } from "@/components/ui/icons";
 import { Card, CardTitle, PageHeader } from "@/components/ui/layout";
 import { PrintButton } from "@/components/ui/print-button";
@@ -75,7 +75,7 @@ export default async function ReportCardPage({ params }: PageProps<"/admin/asses
             {e && (
               <a
                 href={`${REPORT_EXPORT_API}/${person.id}/export`}
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-muted [&_svg]:size-4"
+                className={buttonVariants({ variant: "outline" })}
               >
                 <DownloadIcon />
                 خروجی اکسل

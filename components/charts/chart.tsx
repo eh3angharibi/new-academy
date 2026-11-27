@@ -7,6 +7,7 @@ import {
   Chart as ChartJS,
   type ChartData,
   type ChartOptions,
+  type Plugin,
   Filler,
   Legend,
   LinearScale,
@@ -41,9 +42,21 @@ ChartJS.register(
   Filler,
 );
 
-/** `primary` = the single-hue default; `muted` = context/target; `chart-N` = categorical slot N. */
+/**
+ * `primary` = the single-hue default; `muted` = context/target; `chart-N` = categorical slot N;
+ * `success` / `warning` = per-bar status against a reference (meets / below the line).
+ */
 export type SeriesTone =
-  "primary" | "muted" | "chart-1" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6";
+  | "primary"
+  | "muted"
+  | "success"
+  | "warning"
+  | "chart-1"
+  | "chart-2"
+  | "chart-3"
+  | "chart-4"
+  | "chart-5"
+  | "chart-6";
 
 export type ChartSeries = {
   label: string;
@@ -51,6 +64,8 @@ export type ChartSeries = {
   tone?: SeriesTone;
   /** Line only: dashed (a target or a reference). */
   dashed?: boolean;
+  /** Bar only: one tone per bar (status colouring); always pair it with a `reference` or a legend text. */
+  pointTones?: SeriesTone[];
 };
 
 export type ChartProps = {
@@ -66,6 +81,8 @@ export type ChartProps = {
   /** Fixed top of the value axis (e.g. 100 for 0–100 scores), so charts are comparable. */
   max?: number;
   height?: number;
+  /** A dashed line across the value axis (a threshold such as «حد رضایت»), named under the chart. */
+  reference?: { value: number; label: string };
   /** Accessible name of the canvas. */
   ariaLabel: string;
 };
@@ -78,6 +95,8 @@ function readPalette(): Palette {
   return {
     primary: v("--brand-primary"),
     muted: v("--muted-foreground"),
+    success: v("--success"),
+    warning: v("--warning"),
     "chart-1": v("--chart-1"),
     "chart-2": v("--chart-2"),
     "chart-3": v("--chart-3"),
@@ -140,6 +159,7 @@ export function ChartView({
   unit = "",
   max,
   height = 240,
+  reference,
   ariaLabel,
 }: ChartProps) {
   const p = usePalette();
@@ -171,7 +191,7 @@ export function ChartView({
             type: "bar" as const,
             label: s.label,
             data: s.data,
-            backgroundColor: color,
+            backgroundColor: s.pointTones ? s.pointTones.map((t) => p[t]) : color,
             borderRadius: 4,
             borderSkipped: "start" as const,
             maxBarThickness: 28,
@@ -232,11 +252,52 @@ export function ChartView({
     },
   };
 
+  const plugins = reference ? [referenceLine(reference.value, horizontal, p.text)] : [];
   return (
-    <div style={{ height }} className="relative">
-      <Chart type={type} data={data} options={options} aria-label={ariaLabel} role="img" />
+    <div className="flex flex-col gap-1">
+      <div style={{ height }} className="relative">
+        <Chart
+          type={type}
+          data={data}
+          options={options}
+          plugins={plugins}
+          aria-label={ariaLabel}
+          role="img"
+        />
+      </div>
+      {reference && (
+        <p className="text-xs text-muted-foreground">
+          خط‌چین: {reference.label} ({fa(reference.value)}
+          {unit && ` ${unit}`})
+        </p>
+      )}
     </div>
   );
+}
+
+/** Draws the reference value as a dashed line across the plot area (no annotation plugin needed). */
+function referenceLine(value: number, horizontal: boolean, color: string): Plugin<"bar" | "line"> {
+  return {
+    id: "reference-line",
+    afterDatasetsDraw(chart) {
+      const { ctx, chartArea: a } = chart;
+      const at = chart.scales[horizontal ? "x" : "y"].getPixelForValue(value);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      if (horizontal) {
+        ctx.moveTo(at, a.top);
+        ctx.lineTo(at, a.bottom);
+      } else {
+        ctx.moveTo(a.left, at);
+        ctx.lineTo(a.right, at);
+      }
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
 }
 
 /** A 6-digit hex colour with an alpha (radar fills); other formats are returned unchanged. */

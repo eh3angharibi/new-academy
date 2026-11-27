@@ -43,6 +43,7 @@ export function CourseSummary({ c }: { c: LearningCourseDto }) {
           { label: "مدرس / منتور", value: c.instructor },
           { label: "مخاطب", value: audienceText(c) },
           { label: "حد نصاب قبولی", value: `${toPersianDigits(c.passThreshold)}٪` },
+          { label: "حداقل گپ برای پیشنهاد", value: `بیشتر از ${toPersianDigits(c.minGap)}` },
           ...(deliveryModeOf(c.delivery).spotPlayer
             ? [{ label: "شناسه‌ی اسپات‌پلیر", value: c.spotPlayerCourseId }]
             : []),

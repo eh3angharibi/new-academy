@@ -21,13 +21,15 @@ export function PageHeader({
   );
 }
 
+/** The card surface; use it directly when the card itself is a link (with `linkCardClass`). */
+export const cardClass = "rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-5";
+
+/** One hover/focus look for every card that is a link (panels, module tiles, KPI tiles). */
+export const linkCardClass =
+  "transition hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring";
+
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return (
-    <section
-      className={cn("rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-5", className)}
-      {...props}
-    />
-  );
+  return <section className={cn(cardClass, className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: ComponentProps<"h2">) {

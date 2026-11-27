@@ -3,6 +3,7 @@ import { hashPassword, verifyPassword } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { conflict, forbidden, notFound, unauthorized } from "@/lib/errors";
 import { ALL_PERMISSION_KEYS, PANELS, panelsFor } from "@/lib/permissions";
+import { autoLinkPerson } from "@/modules/person-accounts/service";
 import { consumeOtp, issueOtp } from "./otp";
 import { OTP_KIND, type OtpKindName } from "./schema";
 
@@ -36,6 +37,7 @@ export async function loginWithPassword(mobile: string, password: string) {
     throw unauthorized("شماره موبایل یا رمز عبور اشتباه است");
   }
   assertActive(user);
+  await autoLinkPerson(user);
   return user;
 }
 
@@ -55,6 +57,7 @@ export async function loginWithOtp(mobile: string, code: string) {
   if (!user) throw notFound("کاربری با این شماره موبایل یافت نشد");
   assertActive(user);
   await consumeOtp(mobile, OTP_KIND.login, code);
+  await autoLinkPerson(user);
   return user;
 }
 
@@ -79,6 +82,8 @@ export async function register(input: {
     },
     include: { role: true },
   });
+  // The mobile was just verified by OTP (D-1703).
+  await autoLinkPerson(user);
   return user;
 }
 

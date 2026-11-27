@@ -13,14 +13,17 @@ import {
   EntryPathIcon,
   FieldsIcon,
   FileIcon,
+  FinanceIcon,
   HistoryIcon,
   IndicatorIcon,
   JobIcon,
   LearningIcon,
   LinkIcon,
+  MessageIcon,
   SettingsIcon,
   ShareIcon,
   ShieldIcon,
+  StarIcon,
   TagsIcon,
   TalentIcon,
   UserIcon,
@@ -35,10 +38,17 @@ export type NavItem = {
   icon: IconType;
   permission?: PermissionKey;
   superOnly?: boolean;
+  /** Sub-pages shown indented under this item (one level, D-1601). */
+  children?: NavItem[];
 };
 
+/** A label-only sub-heading inside a group, with its pages under it (no page of its own, D-1602). */
+export type NavFolder = { label: string; icon: IconType; children: NavItem[] };
+export type NavEntry = NavItem | NavFolder;
+export const isNavFolder = (e: NavEntry): e is NavFolder => !("href" in e);
+
 /** A menu group. A section without `title` renders its items without a heading (e.g. the dashboard). */
-export type NavSection = { key: string; title?: string; icon?: IconType; items: NavItem[] };
+export type NavSection = { key: string; title?: string; icon?: IconType; items: NavEntry[] };
 
 /**
  * Menus per panel, grouped into the main categories (D-109). Items are added to their group as
@@ -56,8 +66,28 @@ export const NAV: Record<Panel, NavSection[]> = {
       title: "مدیریت سامانه",
       icon: SettingsIcon,
       items: [
-        { href: "/admin/users", label: "مدیریت کاربران", icon: UsersIcon, permission: "admin.users" },
-        { href: "/admin/roles", label: "نقش‌ها و دسترسی", icon: ShieldIcon, permission: "admin.roles" },
+        {
+          href: "/admin/users",
+          label: "مدیریت کاربران",
+          icon: UsersIcon,
+          permission: "admin.users",
+          children: [
+            { href: "/admin/roles", label: "نقش‌ها و دسترسی", icon: ShieldIcon, permission: "admin.roles" },
+          ],
+        },
+        { href: "/admin/audit-log", label: "گزارش تغییرات", icon: HistoryIcon, superOnly: true },
+        {
+          href: "/admin/center-inbox",
+          label: "صندوق پیام رئیس مرکز",
+          icon: MessageIcon,
+          permission: "admin.center_inbox",
+        },
+        {
+          href: "/admin/system-feedback",
+          label: "نظرات کاربران درباره‌ی سامانه",
+          icon: StarIcon,
+          permission: "admin.system_feedback",
+        },
         {
           href: "/admin/person-vocabulary",
           label: "واژگان فرد و استخدام",
@@ -77,7 +107,6 @@ export const NAV: Record<Panel, NavSection[]> = {
           icon: FieldsIcon,
           permission: "admin.field_builder",
         },
-        { href: "/admin/audit-log", label: "گزارش تغییرات", icon: HistoryIcon, superOnly: true },
       ],
     },
     {
@@ -107,34 +136,48 @@ export const NAV: Record<Panel, NavSection[]> = {
       icon: AssessmentIcon,
       items: [
         {
-          href: "/admin/competencies",
-          label: "شایستگی‌ها",
+          label: "هسته شایستگی",
           icon: CompetencyIcon,
-          permission: "admin.competencies",
-        },
-        {
-          href: "/admin/competencies/models",
-          label: "مدل‌های شایستگی",
-          icon: JobIcon,
-          permission: "admin.competencies",
+          children: [
+            {
+              href: "/admin/competencies",
+              label: "شایستگی‌ها",
+              icon: CompetencyIcon,
+              permission: "admin.competencies",
+            },
+            {
+              href: "/admin/competencies/models",
+              label: "مدل‌های شایستگی",
+              icon: JobIcon,
+              permission: "admin.competencies",
+            },
+          ],
         },
         {
           href: "/admin/assessment-center",
           label: "کانون ارزیابی",
           icon: AssessmentIcon,
           permission: "admin.assessment_center",
-        },
-        {
-          href: "/admin/assessment-center/assessors",
-          label: "بانک ارزیابان",
-          icon: UsersIcon,
-          permission: "admin.assessment_center",
-        },
-        {
-          href: "/admin/assessment-center/tools",
-          label: "بانک ابزار و تمرین",
-          icon: CourseIcon,
-          permission: "admin.assessment_center",
+          children: [
+            {
+              href: "/admin/assessment-center/assessors",
+              label: "بانک ارزیابان",
+              icon: UsersIcon,
+              permission: "admin.assessment_center",
+            },
+            {
+              href: "/admin/assessment-center/tools",
+              label: "بانک ابزار و تمرین",
+              icon: CourseIcon,
+              permission: "admin.assessment_center",
+            },
+            {
+              href: "/admin/assessment-center/contracts",
+              label: "امور مالی سنجش",
+              icon: FinanceIcon,
+              permission: "admin.assessment_finance",
+            },
+          ],
         },
         {
           href: "/admin/assessment-results",
@@ -172,12 +215,14 @@ export const NAV: Record<Panel, NavSection[]> = {
           label: "کاتالوگ دوره‌ها",
           icon: CourseIcon,
           permission: "admin.learning_development",
-        },
-        {
-          href: "/admin/learning/runs",
-          label: "اجرای دوره‌ها",
-          icon: CalendarIcon,
-          permission: "admin.learning_development",
+          children: [
+            {
+              href: "/admin/learning/runs",
+              label: "اجرای دوره‌ها",
+              icon: CalendarIcon,
+              permission: "admin.learning_development",
+            },
+          ],
         },
       ],
     },
@@ -238,13 +283,62 @@ export const NAV: Record<Panel, NavSection[]> = {
       items: [{ href: "/assessor", label: "داشبورد", icon: DashboardIcon, permission: "assessor.panel" }],
     },
   ],
+  // The personal panel (D-1702): one item per section, each behind its own viewer.* permission.
   viewer: [
     {
       key: "home",
-      items: [{ href: "/viewer", label: "داشبورد", icon: DashboardIcon, permission: "viewer.panel" }],
+      items: [{ href: "/viewer", label: "خانه", icon: DashboardIcon, permission: "viewer.panel" }],
+    },
+    {
+      key: "mine",
+      title: "پرونده‌ی من",
+      icon: UserIcon,
+      items: [
+        { href: "/viewer/job", label: "اطلاعات شغلی من", icon: JobIcon, permission: "viewer.panel" },
+        {
+          href: "/viewer/report-card",
+          label: "کارنامه‌ی من",
+          icon: FileIcon,
+          permission: "viewer.report_card",
+        },
+        {
+          href: "/viewer/learning",
+          label: "آموزش و توسعه‌ی من",
+          icon: LearningIcon,
+          permission: "viewer.learning",
+        },
+        {
+          href: "/viewer/organizing",
+          label: "ساماندهی و پایش من",
+          icon: CertificateIcon,
+          permission: "viewer.organizing",
+        },
+      ],
+    },
+    {
+      key: "contact",
+      title: "ارتباط",
+      icon: MessageIcon,
+      items: [
+        {
+          href: "/viewer/messages",
+          label: "ارتباط با رئیس مرکز",
+          icon: MessageIcon,
+          permission: "viewer.contact",
+        },
+        {
+          href: "/viewer/feedback",
+          label: "نظر درباره‌ی سامانه",
+          icon: StarIcon,
+          permission: "viewer.feedback",
+        },
+      ],
     },
   ],
 };
 
 /** Every menu item of a panel, flattened. */
-export const navItems = (panel: Panel): NavItem[] => NAV[panel].flatMap((s) => s.items);
+export const navItems = (panel: Panel): NavItem[] =>
+  NAV[panel].flatMap((s) =>
+    s.items.flatMap((e) => (isNavFolder(e) ? e.children : [e, ...(e.children ?? [])])),
+  );

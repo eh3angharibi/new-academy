@@ -2,6 +2,8 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo } from "react";
+import { ChartView } from "@/components/charts/chart";
+import { barsHeight } from "@/components/charts/layout";
 import { RowActions } from "@/components/resource/row-actions";
 import { LinkButton } from "@/components/ui/button";
 import { DataTable, type DataTableDetails } from "@/components/ui/data-table";
@@ -118,32 +120,26 @@ export function ReviewTable({ centerId, rows }: { centerId: string; rows: Review
   );
 }
 
-/** Bars of each criterion’s average (% of its maximum), with the satisfaction line. */
+/** Each criterion's average (% of its maximum) as bars, coloured against the satisfaction line. */
 export function CriterionBars({ rows }: { rows: CriterionAverage[] }) {
   if (!rows.length) return null;
   return (
-    <ul className="flex flex-col gap-2">
-      {rows.map((r) => (
-        <li key={r.criterionId} className="flex flex-col gap-1">
-          <div className="flex justify-between gap-2 text-xs">
-            <span>{r.title}</span>
-            <span className="tabular-nums text-muted-foreground">
-              {toPersianDigits(r.percent)}٪ · {toPersianDigits(r.answers)} پاسخ
-            </span>
-          </div>
-          <div className="relative h-2 overflow-hidden rounded-full bg-surface-muted">
-            <div
-              className={r.percent >= SATISFACTORY_PERCENT ? "h-full bg-success" : "h-full bg-warning"}
-              style={{ width: `${Math.min(r.percent, 100)}%` }}
-            />
-            <div
-              className="absolute inset-y-0 w-px bg-foreground/40"
-              style={{ insetInlineStart: `${SATISFACTORY_PERCENT}%` }}
-              title="حد رضایت"
-            />
-          </div>
-        </li>
-      ))}
-    </ul>
+    <ChartView
+      type="bar"
+      horizontal
+      labels={rows.map((r) => `${r.title} (${toPersianDigits(r.answers)} پاسخ)`)}
+      series={[
+        {
+          label: "میانگین",
+          data: rows.map((r) => r.percent),
+          pointTones: rows.map((r) => (r.percent >= SATISFACTORY_PERCENT ? "success" : "warning")),
+        },
+      ]}
+      unit="٪"
+      max={100}
+      reference={{ value: SATISFACTORY_PERCENT, label: "حد رضایت" }}
+      height={barsHeight(rows.length)}
+      ariaLabel="میانگین معیارهای کیفیت کانون"
+    />
   );
 }

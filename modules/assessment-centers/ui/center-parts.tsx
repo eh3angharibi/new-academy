@@ -1,4 +1,5 @@
 import { Badge, DetailList } from "@/components/ui/layout";
+import { Table, TableFrame } from "@/components/ui/table";
 import { formatDateFa } from "@/lib/date-fa";
 import { toPersianDigits } from "@/lib/normalize";
 import { CANDIDATE_STATUSES, centerStatusOf, SATISFACTORY_PERCENT } from "../kinds";
@@ -102,13 +103,13 @@ export function ExerciseMatrix({ c }: { c: CenterDto }) {
   const comps = new Map<string, string>();
   for (const e of c.exercises) for (const k of e.competencies) comps.set(k.id, k.name);
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
-        <thead className="bg-surface-muted text-xs text-muted-foreground">
+    <TableFrame>
+      <Table>
+        <thead>
           <tr>
-            <th className="p-2 text-start font-medium">شایستگی \ تمرین</th>
+            <th>شایستگی \ تمرین</th>
             {c.exercises.map((e) => (
-              <th key={e.id} className="p-2 text-center font-medium">
+              <th key={e.id} className="text-center">
                 <div>{e.toolName}</div>
                 <div className="font-normal">
                   {e.methodLabel}
@@ -120,10 +121,10 @@ export function ExerciseMatrix({ c }: { c: CenterDto }) {
         </thead>
         <tbody>
           {[...comps].map(([id, name]) => (
-            <tr key={id} className="border-t border-border">
-              <td className="p-2">{name}</td>
+            <tr key={id}>
+              <td>{name}</td>
               {c.exercises.map((e) => (
-                <td key={e.id} className="p-2 text-center text-primary">
+                <td key={e.id} className="text-center text-primary">
                   {e.competencies.some((k) => k.id === id) ? "●" : ""}
                 </td>
               ))}
@@ -137,7 +138,7 @@ export function ExerciseMatrix({ c }: { c: CenterDto }) {
             </tr>
           )}
         </tbody>
-      </table>
-    </div>
+      </Table>
+    </TableFrame>
   );
 }

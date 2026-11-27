@@ -10,20 +10,21 @@ import {
   proposalKindOf,
   proposalStatusOf,
 } from "@/modules/cores/kinds";
+import { gapNeeds } from "@/modules/development-plans/service";
 import { managementLevelLabel } from "@/modules/job-titles/levels";
 import { learningTypeOf } from "@/modules/learning-courses/kinds";
 import { enrollmentStatusOf } from "@/modules/learning-runs/kinds";
 import { candidateStatusOf as successionStatusOf } from "@/modules/succession/kinds";
-import type { ProfileRow } from "./schema";
 import type { CourseSuggestion, LearningSection, OrganizingSection } from "./sections";
 
 const num = (d: { toNumber(): number } | null | undefined) => (d == null ? null : d.toNumber());
 
 /**
- * Learning on the report card (D-816): every enrollment with its result, totals, and active
- * catalogue courses that develop a competency of the latest profile with a gap (not yet passed).
+ * Learning on the report card (D-816): every enrollment with its result, totals, and the courses
+ * the gap engine of step 8c recommends on the latest finalized result (D-913..D-915), grouped
+ * by course.
  */
-export async function learningSection(personId: string, profile: ProfileRow[]): Promise<LearningSection> {
+export async function learningSection(personId: string): Promise<LearningSection> {
   const rows = await db.learningEnrollment.findMany({
     where: { personId },
     include: { run: { include: { course: { select: { id: true, title: true, learningType: true } } } } },
@@ -47,31 +48,24 @@ export async function learningSection(personId: string, profile: ProfileRow[]): 
     };
   });
   const achieved = enrollments.map((e) => e.achievedPercent).filter((v): v is number => v !== null);
-  const passedCourses = new Set(rows.filter((e) => e.status === "passed").map((e) => e.run.course.id));
 
-  const gaps = new Map(
-    profile
-      .filter((p) => p.gap !== null && p.gap > 0)
-      .map((p) => [p.competencyId, { name: p.name, gap: p.gap! }]),
-  );
-  let suggestions: CourseSuggestion[] = [];
-  if (gaps.size) {
-    const courses = await db.learningCourse.findMany({
-      where: { isActive: true, competencies: { some: { competencyId: { in: [...gaps.keys()] } } } },
-      include: { competencies: { select: { competencyId: true } } },
-      orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
-    });
-    suggestions = courses
-      .filter((c) => !passedCourses.has(c.id))
-      .map((c) => ({
-        courseId: c.id,
-        title: c.title,
-        hours: c.durationHours.toNumber(),
-        learningTypeLabel: learningTypeOf(c.learningType).label,
-        gaps: c.competencies.flatMap((k) => (gaps.has(k.competencyId) ? [gaps.get(k.competencyId)!] : [])),
-      }))
-      .sort((a, b) => Math.max(...b.gaps.map((g) => g.gap)) - Math.max(...a.gaps.map((g) => g.gap)));
-  }
+  const res = await gapNeeds(personId);
+  const byCourse = new Map<string, { name: string; gap: number }[]>();
+  for (const n of res?.needs ?? [])
+    for (const c of n.suggestions)
+      byCourse.set(c.courseId, [...(byCourse.get(c.courseId) ?? []), { name: n.name, gap: n.gap }]);
+  const courses = byCourse.size
+    ? await db.learningCourse.findMany({ where: { id: { in: [...byCourse.keys()] } } })
+    : [];
+  const suggestions: CourseSuggestion[] = courses
+    .map((c) => ({
+      courseId: c.id,
+      title: c.title,
+      hours: c.durationHours.toNumber(),
+      learningTypeLabel: learningTypeOf(c.learningType).label,
+      gaps: byCourse.get(c.id)!,
+    }))
+    .sort((a, b) => Math.max(...b.gaps.map((g) => g.gap)) - Math.max(...a.gaps.map((g) => g.gap)));
 
   return {
     enrollments,

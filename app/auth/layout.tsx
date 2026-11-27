@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { BrandMark } from "@/components/ui/brand-mark";
+import { cardClass } from "@/components/ui/layout";
 import { APP_NAME } from "@/lib/brand";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
+import { cn } from "@/lib/utils";
 
 /** Centered card for login / register / forgot-password. Signed-in users go home. */
 export default async function AuthLayout({ children }: LayoutProps<"/auth">) {
@@ -18,7 +20,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/auth">) {
           <BrandMark className="size-14 rounded-2xl" />
           <span className="text-lg font-bold">{APP_NAME}</span>
         </Link>
-        <div className="rounded-xl border border-border bg-surface p-6 shadow-sm">{children}</div>
+        <div className={cn(cardClass, "p-6 sm:p-6")}>{children}</div>
       </div>
     </main>
   );

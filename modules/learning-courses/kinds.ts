@@ -79,6 +79,8 @@ export const DEFAULT_CRITERIA: { label: string; weight: number; source: Criterio
 ];
 
 export const DEFAULT_PASS_THRESHOLD = 60;
+/** Default «حداقل گپ برای پیشنهاد» of a new course (D-918); each course sets its own. */
+export const DEFAULT_MIN_GAP = 20;
 
 /** Share of each weight in the total, as whole percents (for display). */
 export function weightShares(weights: readonly number[]): number[] {

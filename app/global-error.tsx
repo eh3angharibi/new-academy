@@ -10,7 +10,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
         <div className="flex max-w-md flex-col items-center gap-3 text-center">
           <h1 className="text-2xl font-bold">خطای سرور</h1>
           <p className="text-muted-foreground">مشکلی در بارگذاری سامانه رخ داد.</p>
-          <button className="rounded-lg bg-primary px-4 py-2 text-white" onClick={() => retry()}>
+          <button className="rounded-lg bg-primary px-4 py-2 text-primary-foreground" onClick={() => retry()}>
             تلاش دوباره
           </button>
         </div>

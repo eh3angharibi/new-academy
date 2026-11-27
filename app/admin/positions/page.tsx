@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { DictionaryIcon, JobIcon, OrgIcon } from "@/components/ui/icons";
-import { PageHeader } from "@/components/ui/layout";
+import { cardClass, linkCardClass, PageHeader } from "@/components/ui/layout";
 import { requirePage } from "@/lib/access";
 import { db } from "@/lib/db";
 import { toPersianDigits } from "@/lib/normalize";
+import { cn } from "@/lib/utils";
 import { FAMILIES_HREF, POSITIONS_RULE, STRUCTURE_HREF, TITLES_HREF } from "@/modules/positions/paths";
 
 export const metadata = { title: "مشخصات شغل" };
@@ -23,10 +24,7 @@ function HubCard({
   stats: string;
 }) {
   return (
-    <Link
-      href={href}
-      className="flex gap-4 rounded-xl border border-border bg-surface p-5 shadow-sm transition-colors hover:border-primary/50"
-    >
+    <Link href={href} className={cn(cardClass, linkCardClass, "flex gap-4")}>
       <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary [&_svg]:size-6">
         {icon}
       </span>

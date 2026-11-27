@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/layout";
+import { Table, TableFrame } from "@/components/ui/table";
 import { toPersianDigits } from "@/lib/normalize";
 import { COMPETENCY_CATEGORIES } from "@/modules/competencies/categories";
 import type { ProfileRow } from "../schema";
@@ -23,33 +24,31 @@ export function ProfileTable({ rows }: { rows: ProfileRow[] }) {
   })).filter((g) => g.rows.length);
   if (!groups.length) return <p className="text-sm text-muted-foreground">نیم‌رخی ثبت نشده است.</p>;
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
-        <thead className="bg-surface-muted text-xs text-muted-foreground">
+    <TableFrame>
+      <Table>
+        <thead>
           <tr>
             {["شایستگی", "نمره (از ۱۰۰)", "سطح", "مورد انتظار", "وضعیت", "میانگین افراد"].map((h) => (
-              <th key={h} className="p-2 text-start font-medium">
-                {h}
-              </th>
+              <th key={h}>{h}</th>
             ))}
           </tr>
         </thead>
         {groups.map((g) => (
           <tbody key={g.value}>
-            <tr className="border-t border-border bg-surface-muted/50">
-              <td colSpan={6} className="p-2 text-xs font-semibold">
+            <tr className="bg-surface-muted/50">
+              <td colSpan={6} className="text-xs font-semibold">
                 شایستگی‌های {g.label}
               </td>
             </tr>
             {g.rows.map((r) => (
-              <tr key={r.competencyId} className="border-t border-border tabular-nums">
-                <td className="p-2">
+              <tr key={r.competencyId} className="tabular-nums">
+                <td>
                   {r.name}
                   {r.scoring === "descriptive" && (
                     <span className="ms-1 text-xs text-muted-foreground">(توصیفی)</span>
                   )}
                 </td>
-                <td className="p-2 font-medium">
+                <td className="font-medium">
                   {r.scoring === "gate" ? (
                     r.passed === null ? (
                       "—"
@@ -60,12 +59,12 @@ export function ProfileTable({ rows }: { rows: ProfileRow[] }) {
                     fa(r.score)
                   )}
                 </td>
-                <td className="p-2">{r.level ?? "—"}</td>
-                <td className="p-2">{fa(r.expectedScore)}</td>
-                <td className="p-2">
+                <td>{r.level ?? "—"}</td>
+                <td>{fa(r.expectedScore)}</td>
+                <td>
                   <GapCell r={r} />
                 </td>
-                <td className="p-2">
+                <td>
                   {fa(r.average)}
                   {r.peers > 0 && (
                     <span className="ms-1 text-xs text-muted-foreground">
@@ -77,7 +76,7 @@ export function ProfileTable({ rows }: { rows: ProfileRow[] }) {
             ))}
           </tbody>
         ))}
-      </table>
-    </div>
+      </Table>
+    </TableFrame>
   );
 }

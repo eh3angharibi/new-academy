@@ -4,8 +4,10 @@ import { BrandMark } from "@/components/ui/brand-mark";
 import { APP_NAME } from "@/lib/brand";
 import { LinkButton } from "@/components/ui/button";
 import { AssessmentIcon, DashboardIcon, LoginIcon, ViewIcon, type IconType } from "@/components/ui/icons";
+import { cardClass, linkCardClass } from "@/components/ui/layout";
 import { getCurrentUser } from "@/lib/auth/session";
 import type { Panel } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 
 const PANEL_CARDS: { key: Panel; href: string; title: string; description: string; icon: IconType }[] = [
   {
@@ -25,8 +27,8 @@ const PANEL_CARDS: { key: Panel; href: string; title: string; description: strin
   {
     key: "viewer",
     href: "/viewer",
-    title: "پنل مشاهده‌گر",
-    description: "داشبوردها و گزارش‌های مدیریتی (فقط خواندنی)",
+    title: "پنل شخصی",
+    description: "اطلاعات شغلی، کارنامه، آموزش و گواهینامه‌ی شما؛ ارتباط با رئیس مرکز",
     icon: ViewIcon,
   },
 ];
@@ -50,11 +52,7 @@ export default async function HomePage() {
       </div>
       <nav aria-label="انتخاب پنل" className="grid w-full gap-4 sm:grid-cols-3">
         {cards.map(({ href, title, description, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className="group flex flex-col gap-2 rounded-xl border border-border bg-surface p-5 shadow-sm transition hover:border-primary hover:shadow-md"
-          >
+          <Link key={href} href={href} className={cn(cardClass, linkCardClass, "group flex flex-col gap-2")}>
             <Icon className="size-7 text-primary" aria-hidden />
             <span className="font-bold group-hover:text-primary">{title}</span>
             <span className="text-sm leading-6 text-muted-foreground">{description}</span>

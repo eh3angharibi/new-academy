@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { badRequest, conflict, notFound } from "@/lib/errors";
 import { toEnglishDigits } from "@/lib/normalize";
 import { fullName } from "@/lib/utils";
+import { detachPlanItems, syncPlanItems } from "@/modules/development-plans/sync";
 import { prerequisiteWarnings } from "@/modules/learning-paths/service";
 import {
   recordEnrollmentEvents,
@@ -159,7 +160,7 @@ export async function enrollPeople(runId: string, v: EnrollValues, actor: Curren
 }
 
 /** Status, source, SpotPlayer licence and note. After results, only the licence and note change. */
-export async function updateEnrollment(id: string, v: EnrollmentValues) {
+export async function updateEnrollment(id: string, v: EnrollmentValues, actorId: string | null = null) {
   const cur = await db.learningEnrollment.findUnique({
     where: { id },
     select: { status: true, source: true, run: { select: { finishedAt: true } } },
@@ -176,14 +177,17 @@ export async function updateEnrollment(id: string, v: EnrollmentValues) {
       where: { id },
       data: { ...licence, status: v.status, source: v.source },
     });
+    // A withdrawn / absent participant's IDP item waits for another run (D-917).
+    if (cur.status !== v.status) await syncPlanItems([id], actorId);
   }
   return (await getEnrollment(id))!;
 }
 
-export async function removeEnrollment(id: string) {
+export async function removeEnrollment(id: string, actorId: string | null = null) {
   const cur = await db.learningEnrollment.findUnique({ where: { id }, select: { runId: true } });
   if (!cur) throw notFound();
   await assertRunEditable(cur.runId);
+  await detachPlanItems(id, actorId);
   await db.learningEnrollment.delete({ where: { id } });
   await removeEnrollmentEvents(id);
 }
@@ -353,11 +357,16 @@ export async function finishRun(runId: string, actor: CurrentUser) {
     }),
   ]);
   await recordRunResultEvents(runId, actor.id);
+  // Passing closes the IDP item; failing sends it back to «تأییدشده» (D-917).
+  await syncPlanItems(
+    results.map((r) => r.id),
+    actor.id,
+  );
   return { passed: results.filter((r) => r.passed).length, total: results.length };
 }
 
 /** Undoes «ثبت نتایج»: results are cleared and the run is «در حال اجرا» again. */
-export async function reopenRun(runId: string) {
+export async function reopenRun(runId: string, actorId: string | null = null) {
   const run = await runCtx(runId);
   if (!run.finishedAt) throw conflict("نتایج این دوره هنوز ثبت نشده است");
   const graded = await db.learningEnrollment.findMany({
@@ -375,4 +384,8 @@ export async function reopenRun(runId: string) {
     }),
   ]);
   await removeRunResultEvents(graded.map((g) => g.id));
+  await syncPlanItems(
+    graded.map((g) => g.id),
+    actorId,
+  );
 }

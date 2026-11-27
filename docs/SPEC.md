@@ -60,7 +60,7 @@
 | `holding_admin` | ادمین هلدینگ | `/admin` — فقط داده‌ی هلدینگ‌های مجاز خودش |
 | `company_admin` | ادمین شرکت | `/admin` — فقط داده‌ی شرکت‌های مجاز خودش |
 | `assessor` | ارزیاب | `/assessor` |
-| `viewer` | مشاهده‌گر | `/viewer` — فقط خواندنی |
+| `viewer` | مشاهده‌گر | `/viewer` — پنل شخصی فرد؛ فقط خواندنی جز پیام به رئیس مرکز و نظر درباره‌ی سامانه (D-1700) |
 
 ### کاتالوگ مجوزها (تنها منبع حقیقت؛ اضافه‌کردن بخش جدید = افزودن یک کلید)
 `admin.dashboard`, `admin.users`*, `admin.roles`*, `admin.field_builder`*, `admin.categories`*, `admin.holdings`*, `admin.companies`*, `admin.org_structure`*, `admin.job_positions`*, `admin.person_vocabulary`*, `admin.indicators`*, `admin.excel_model`, `admin.hr_core`, `admin.capability_network`, `admin.content`, `admin.competencies`, `admin.assessment_center`, `admin.learning_development`, `admin.talent_pool`, `admin.manager_journey`, `admin.holding_panel`, `assessor.panel`, `viewer.panel`
@@ -182,7 +182,7 @@ Next.js 16 (App Router) + React 19 + JavaScript، Tailwind 4، MongoDB با Mong
 - **AssessmentCenterEvaluation** (ارزیابی کیفیت کانون): → AssessmentCommittee, committeeTitle, committeeNumber, executor, auditor → PersonProfile, شش نمره‌ی ۰..۱۰ (competencyClarity, observationOpportunity, exerciseTimeAdequacy, technicalEnvironmentalIssues, scoringFormClarity, otherQuestions), totalScore (جمع، حداکثر ۶۰), status (satisfactory اگر total ≥ ۳۶، وگرنه needs_improvement).
 
 ### ۵.۷ توسعه و یادگیری (پیاده‌شده؛ جزئیات: `docs/design/learning.md`، D-901..D-912)
-- **LearningCourse** (`learning_courses`): title (UQ), code (UQ اختیاری), learningType (formal|experiential|interactive|feedback), delivery (in_person|online|offline|blended), durationHours (اعشاری), provider, instructor, description, syllabus, passThreshold (پیش‌فرض ۶۰), مخاطب: `[]→ JobFamily` × levels[] (خالی = همه), syllabusFile → UploadArtifact, spotPlayerCourseId, links (title, url), isActive.
+- **LearningCourse** (`learning_courses`): title (UQ), code (UQ اختیاری), learningType (formal|experiential|interactive|feedback), delivery (in_person|online|offline|blended), durationHours (اعشاری), provider, instructor, description, syllabus, passThreshold (پیش‌فرض ۶۰), minGap «حداقل گپ برای پیشنهاد» (۰..۱۰۰، پیش‌فرض ۲۰)، مخاطب: `[]→ JobFamily` × levels[] (خالی = همه), syllabusFile → UploadArtifact, spotPlayerCourseId, links (title, url), isActive.
   - **LearningCourseCompetency**: → Competency, targetScore (۰..۱۰۰، «تا سطح»)، weight ۱..۱۰ — جای آستانه‌های سه‌گانه‌ی شکاف (D-902).
   - **LearningCourseCriterion**: label, weight ۱..۱۰۰, source (manual|attendance، حداکثر یکی attendance)؛ پیش‌فرض: مشارکت در یادگیری (از حضور)، تکالیف و پروژه‌ها، ارزیابی منتور، ارزیابی مدیر آموزش و توسعه.
 - **LearningRun** (`learning_runs`): → LearningCourse (ثابت), title (UQ در دوره), code (UQ), → AssignmentEntryPath? (فقط نوع توسعه و یادگیری), delivery, startDate, endDate, instructor, location, onlineUrl, capacity, status (planned|enrolling|running|finished|cancelled + cancelReason), criteria (snapshot JSONB معیارهای دوره با کلید c1..cn), → LearningPlanItem?, cost, finishedAt/finishedBy (پایان‌یافته = فقط‌خواندنی؛ بازگشایی با لاگ).
@@ -211,7 +211,7 @@ Next.js 16 (App Router) + React 19 + JavaScript، Tailwind 4، MongoDB با Mong
 1. **نمره‌ی نهایی ارزیابی فرد** = میانگین `numericScore` نتایج فعال او، گرد به ۲ رقم؛ بعد از هر ثبت/ویرایش/حذف نتیجه در `PersonProfile.assessmentFinalScore` ذخیره شود.
 2. **مقایسه‌ی سطح شایستگی**: order سطح کسب‌شده ≥ order سطح مورد انتظار → «ok»، کمتر → «gap»، نامشخص → «unknown». برای مقدار عددی: داخل بازه‌ی min/max سطح → in، کمتر low، بیشتر high.
 3. **شکاف شایستگی ابزار** = درصد معیار − نمره‌ی فرد (هر دو محدود به ۰..۱۰۰؛ مثبت = کسری).
-4. **پیشنهاد دوره** (گام 8c، D-902): برای هر شایستگی با گپ مثبت در آخرین نیم‌رخ نهایی‌شده (گپ = مورد انتظار − توافقی)، دوره‌های فعالی که آن شایستگی را هدف گرفته‌اند و مخاطبشان گروه و سطح فرد را می‌پوشاند؛ پله‌به‌پله (نزدیک‌ترین «تا سطح» بالاتر از سطح فعلی)، بدون دوره‌های قبول‌شده یا در جریان، رتبه = گپ × وزن، با متن «پیشنهاد شده به‌خاطر …». شایستگی‌های دروازه و توصیفی پیشنهاد آموزشی نمی‌گیرند.
+4. **پیشنهاد دوره** (گام 8c، D-902، D-913..D-915): برای هر شایستگی نمره‌دار با گپ **بیشتر از «حداقل گپ برای پیشنهاد»ِ همان دوره** (فیلد دوره، پیش‌فرض ۲۰، D-918) در آخرین نیم‌رخ نهایی‌شده (گپ = مورد انتظار − توافقی)، دوره‌های فعالی که آن شایستگی را هدف گرفته‌اند و مخاطبشان گروه و سطح فرد را می‌پوشاند؛ پله‌به‌پله (نزدیک‌ترین «تا سطح» بالاتر از سطح فعلی)، بدون دوره‌های قبول‌شده یا در جریان، رتبه = گپ × وزن، با متن «پیشنهاد شده به‌خاطر …». شایستگی‌های دروازه و توصیفی پیشنهاد آموزشی نمی‌گیرند.
 5. **نمره‌ی دوره‌ی شرکت‌کننده** (D-905): هر نمره‌ی لیکرت ۱..۵ → درصد `(n/5)*100`؛ معیار «حضور» = درصد حضور = (حاضر + تأخیر) ÷ (حاضر + تأخیر + غایب)، غیبت موجه و خالی شمرده نمی‌شوند؛ میانگین وزنی = achievedPercent؛ قبولی اگر ≥ حد نصاب دوره. ساعت کسب‌شده = جمع ساعت جلسات حاضر/تأخیر، یا بدون جلسه، ساعت دوره برای قبول‌شده. «ثبت نتایج» فقط با نمره‌ی کامل همه‌ی شرکت‌کنندگان فعال.
 6. **همگام‌سازی یادگیری با پروفایل**: learningTotalHours = جمع ساعت‌ها، learningAverageScore = میانگین نمره‌ها (محاسبه‌ای از ثبت‌نام‌ها، نه ستون تکراری).
    - **برنامه‌ریزی کلان** (D-908, D-912): پیشرفت مسیر = دوره‌های الزامی قبول‌شده ÷ کل الزامی؛ پیش‌نیاز = الزامی‌های مراحل قبل (هشدار، نه مسدود). جامعه‌ی هدف = پرونده‌های فعال شاغل یا مرخصی؛ نفر-ساعت هدف = سرانه × جامعه؛ مشارکت = افراد با ثبت‌نام فعال در اجراهای سال ÷ جامعه؛ وضعیت رنگی به نسبت زمان گذشته از سال (≥۹۰٪ انتظار سبز، ≥۶۰٪ زرد، وگرنه قرمز).
@@ -241,7 +241,9 @@ Next.js 16 (App Router) + React 19 + JavaScript، Tailwind 4، MongoDB با Mong
 
 **پنل ارزیاب `/assessor`:** داشبورد (برنامه‌های فعال، کارهای معوق، درصد تکمیل) · برنامه‌های تخصیص‌یافته `programs` (+ ثبت نتیجه برای هر شرکت‌کننده و ابزار) · تاریخچه‌ی ارزیابی‌های خودش `history`.
 
-**پنل مشاهده‌گر `/viewer`:** داشبورد با سه بخش «سنجش و ارزیابی»، «آموزش و توسعه»، «ساماندهی و پایش» (انتصابات، هسته‌های مدیریتی، محتوای اشتراکی) · برنامه‌های ارزیابی `plans` · گزارش‌های مدیریتی `reports` (+ خروجی CSV با ثبت ممیزی) · محتوای اشتراکی `shared-contents` · راهنمای SpotPlayer `spot-player`. همه فقط‌خواندنی.
+**پنل شخصی `/viewer`** (جایگزین تعریف قبلی، D-1700..D-1711): پنل هر فرد پس از اتصال حساب به پرونده‌اش — خانه، اطلاعات شغلی من، کارنامه‌ی من (بدون عدد)، آموزش و توسعه‌ی من (+ لایسنس SpotPlayer)، ساماندهی و پایش من، ارتباط با رئیس مرکز، نظر درباره‌ی سامانه؛ هر بخش با مجوز `viewer.*` خودش. تعریف قبلی زیر برای مرجع می‌ماند و اجرا نمی‌شود.
+
+~~**پنل مشاهده‌گر `/viewer`:**~~ داشبورد با سه بخش «سنجش و ارزیابی»، «آموزش و توسعه»، «ساماندهی و پایش» (انتصابات، هسته‌های مدیریتی، محتوای اشتراکی) · برنامه‌های ارزیابی `plans` · گزارش‌های مدیریتی `reports` (+ خروجی CSV با ثبت ممیزی) · محتوای اشتراکی `shared-contents` · راهنمای SpotPlayer `spot-player`. همه فقط‌خواندنی.
 
 ---
 

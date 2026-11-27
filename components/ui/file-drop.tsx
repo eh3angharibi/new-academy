@@ -177,7 +177,7 @@ export function FileDrop({
                   href={href}
                   target="_blank"
                   rel="noopener"
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs hover:bg-surface-muted [&_svg]:size-3.5"
+                  className="inline-flex h-control-sm items-center gap-1 rounded-lg border border-border px-2.5 text-xs hover:bg-surface-muted [&_svg]:size-3.5"
                 >
                   <DownloadIcon />
                   مشاهده

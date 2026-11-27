@@ -70,6 +70,13 @@ model User {
   personEvents        PersonEvent[]                   @relation("PersonEventActor")
   finishedRuns        LearningRun[]                   @relation("LearningRunFinishedBy")
   certificateEvents   CertificateEvent[]              @relation("CertificateEventActor")
+  createdPlanItems    DevelopmentPlanItem[]           @relation("PlanItemCreatedBy")
+  decidedPlanItems    DevelopmentPlanItem[]           @relation("PlanItemDecidedBy")
+  /// The person's own record this account opens in the personal panel (D-1701).
+  personProfile       PersonProfile?                  @relation("PersonAccount")
+  centerMessages      CenterMessage[]                 @relation("CenterMessageAuthor")
+  centerMessagePosts  CenterMessagePost[]             @relation("CenterMessagePostAuthor")
+  systemFeedback      SystemFeedback?
 
   @@index([roleSlug])
   @@map("users")
@@ -136,10 +143,11 @@ model UploadArtifact {
   uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   createdAt    DateTime @default(now()) @map("created_at")
 
-  personPhotos    PersonProfile[]       @relation("PersonPhoto")
-  personResumes   PersonProfile[]       @relation("PersonResume")
-  courseSyllabi   LearningCourse[]      @relation("LearningCourseSyllabus")
-  detailedReports AssessmentCandidate[] @relation("CandidateDetailedReport")
+  personPhotos    PersonProfile[]          @relation("PersonPhoto")
+  personResumes   PersonProfile[]          @relation("PersonResume")
+  courseSyllabi   LearningCourse[]         @relation("LearningCourseSyllabus")
+  detailedReports AssessmentCandidate[]    @relation("CandidateDetailedReport")
+  contractFiles   AssessmentContractFile[]
 
   @@map("upload_artifacts")
 }
@@ -332,6 +340,9 @@ model PersonProfile {
   resumeId             String?               @map("resume_id") @db.Uuid
   resume               UploadArtifact?       @relation("PersonResume", fields: [resumeId], references: [id], onDelete: SetNull)
   isActive             Boolean               @default(true) @map("is_active")
+  /// The person's own sign-in account (personal panel, D-1701): at most one each way.
+  userId               String?               @unique @map("user_id") @db.Uuid
+  user                 User?                 @relation("PersonAccount", fields: [userId], references: [id], onDelete: SetNull)
   createdAt            DateTime              @default(now()) @map("created_at")
   updatedAt            DateTime              @updatedAt @map("updated_at")
   assignments          PersonJobAssignment[]
@@ -340,11 +351,13 @@ model PersonProfile {
   events               PersonEvent[]
 
   learningEnrollments LearningEnrollment[]
+  developmentPlan     DevelopmentPlanItem[]
   certificates        ProfessionalCertificate[]
   coreMemberships     CoreMembership[]
   coreAttendance      CoreProgramAttendee[]
   coreProposals       CoreProposalAuthor[]
   successions         SuccessionCandidate[]
+  centerMessages      CenterMessage[]
 
   @@index([lastName, firstName])
   @@index([isActive, employmentStatus])
@@ -541,29 +554,30 @@ model RatingScaleLevel {
 /// Foundation-wide competency. `category` and `scoring` are fixed code scales
 /// (modules/competencies/categories.ts, D-802); expected levels live on competency models (6b).
 model Competency {
-  id            String                         @id @default(uuid()) @db.Uuid
-  legacyId      String?                        @unique @map("legacy_id")
-  name          String                         @unique
-  code          String?                        @unique
+  id              String                         @id @default(uuid()) @db.Uuid
+  legacyId        String?                        @unique @map("legacy_id")
+  name            String                         @unique
+  code            String?                        @unique
   /// general | specialized | organizational | psychological | org_context
-  category      String
+  category        String
   /// scored | gate | descriptive
-  scoring       String                         @default("scored")
+  scoring         String                         @default("scored")
   /// null = the default scale.
-  scaleId       String?                        @map("scale_id") @db.Uuid
-  scale         RatingScale?                   @relation(fields: [scaleId], references: [id], onDelete: Restrict)
-  description   String?
-  sortOrder     Int                            @default(0) @map("sort_order")
-  isActive      Boolean                        @default(true) @map("is_active")
-  createdAt     DateTime                       @default(now()) @map("created_at")
-  updatedAt     DateTime                       @updatedAt @map("updated_at")
-  indicators    CompetencyIndicator[]
-  modelItems    CompetencyModelItem[]
-  toolLinks     AssessmentToolCompetency[]
-  courseLinks   LearningCourseCompetency[]
-  exerciseLinks AssessmentExerciseCompetency[]
-  ratings       AssessmentRating[]
-  profileItems  AssessmentProfileItem[]
+  scaleId         String?                        @map("scale_id") @db.Uuid
+  scale           RatingScale?                   @relation(fields: [scaleId], references: [id], onDelete: Restrict)
+  description     String?
+  sortOrder       Int                            @default(0) @map("sort_order")
+  isActive        Boolean                        @default(true) @map("is_active")
+  createdAt       DateTime                       @default(now()) @map("created_at")
+  updatedAt       DateTime                       @updatedAt @map("updated_at")
+  indicators      CompetencyIndicator[]
+  modelItems      CompetencyModelItem[]
+  toolLinks       AssessmentToolCompetency[]
+  courseLinks     LearningCourseCompetency[]
+  exerciseLinks   AssessmentExerciseCompetency[]
+  ratings         AssessmentRating[]
+  profileItems    AssessmentProfileItem[]
+  developmentPlan DevelopmentPlanItem[]
 
   @@index([category, sortOrder])
   @@index([scaleId])
@@ -730,6 +744,8 @@ model AssessmentCenter {
   exercises        AssessmentCenterExercise[]
   candidates       AssessmentCandidate[]
   reviews          CenterReview[]
+  contracts        AssessmentContractCenter[]
+  costs            AssessmentCenterCost[]
 
   @@index([status, startDate])
   @@index([entryPathId])
@@ -828,6 +844,9 @@ model AssessmentCandidate {
   ratings              AssessmentRating[]
   profile              AssessmentProfileItem[]
   certificates         ProfessionalCertificate[]
+  developmentPlan      DevelopmentPlanItem[]
+  directCosts          AssessmentCenterCost[]
+  costShares           AssessmentCostShare[]
 
   @@unique([centerId, personId])
   @@index([personId])
@@ -1006,6 +1025,8 @@ model LearningCourse {
   description        String?
   syllabus           String?
   passThreshold      Int                        @default(60) @map("pass_threshold")
+  /// Gap-based recommendation (8c, D-918): only a gap strictly above this (0..100) gets the course.
+  minGap             Int                        @default(20) @map("min_gap")
   /// Target management levels (1..4); empty = every level.
   levels             Int[]                      @default([])
   syllabusFileId     String?                    @map("syllabus_file_id") @db.Uuid
@@ -1023,6 +1044,7 @@ model LearningCourse {
   runs               LearningRun[]
   pathSteps          LearningPathStep[]
   planItems          LearningPlanItem[]
+  developmentPlan    DevelopmentPlanItem[]
 
   @@index([isActive, sortOrder])
   @@index([syllabusFileId])
@@ -1155,25 +1177,26 @@ model LearningSession {
 /// passed / failed are set only when the run is finished. `scores` = { criterionKey: 1..5 } for
 /// manual criteria; the attendance criterion comes from `attendancePercent`.
 model LearningEnrollment {
-  id                String               @id @default(uuid()) @db.Uuid
-  runId             String               @map("run_id") @db.Uuid
-  run               LearningRun          @relation(fields: [runId], references: [id], onDelete: Restrict)
-  personId          String               @map("person_id") @db.Uuid
-  person            PersonProfile        @relation(fields: [personId], references: [id], onDelete: Restrict)
+  id                String                @id @default(uuid()) @db.Uuid
+  runId             String                @map("run_id") @db.Uuid
+  run               LearningRun           @relation(fields: [runId], references: [id], onDelete: Restrict)
+  personId          String                @map("person_id") @db.Uuid
+  person            PersonProfile         @relation(fields: [personId], references: [id], onDelete: Restrict)
   /// direct | manager | gap
-  source            String               @default("direct")
-  status            String               @default("registered")
-  scores            Json                 @default("{}")
-  attendancePercent Decimal?             @map("attendance_percent") @db.Decimal(5, 2)
-  achievedPercent   Decimal?             @map("achieved_percent") @db.Decimal(5, 2)
-  earnedHours       Decimal?             @map("earned_hours") @db.Decimal(6, 1)
+  source            String                @default("direct")
+  status            String                @default("registered")
+  scores            Json                  @default("{}")
+  attendancePercent Decimal?              @map("attendance_percent") @db.Decimal(5, 2)
+  achievedPercent   Decimal?              @map("achieved_percent") @db.Decimal(5, 2)
+  earnedHours       Decimal?              @map("earned_hours") @db.Decimal(6, 1)
   /// SpotPlayer licence key and the personal player link (offline / blended runs; D-906).
-  spotPlayerLicense String?              @map("spotplayer_license")
-  spotPlayerUrl     String?              @map("spotplayer_url")
+  spotPlayerLicense String?               @map("spotplayer_license")
+  spotPlayerUrl     String?               @map("spotplayer_url")
   note              String?
-  createdAt         DateTime             @default(now()) @map("created_at")
-  updatedAt         DateTime             @updatedAt @map("updated_at")
+  createdAt         DateTime              @default(now()) @map("created_at")
+  updatedAt         DateTime              @updatedAt @map("updated_at")
   attendance        LearningAttendance[]
+  developmentPlan   DevelopmentPlanItem[]
 
   @@unique([runId, personId])
   @@index([personId])
@@ -1572,4 +1595,226 @@ model SuccessionCandidate {
   @@index([personId])
   @@index([certificateId])
   @@map("succession_candidates")
+}
+
+// ───────────────────────────── 5.7 Learning: individual development plan (phase 8c) ─────────────────────────────
+
+/// One item of a person's individual development plan («برنامه‌ی توسعه‌ی فردی»، IDP), created from a
+/// gap-based course recommendation (D-913..D-917). The basis (finalized candidate, competency, gap,
+/// expected and consensus scores, course target and weight) is a snapshot taken when the item is
+/// created, so a later assessment never changes why it was proposed. `courseId` is the recommended
+/// course and never changes; `actionType` may be converted to another development action.
+/// A recommendation is not an enrollment: `enrollmentId` is set only by «ثبت‌نام در اجرا».
+model DevelopmentPlanItem {
+  id             String              @id @default(uuid()) @db.Uuid
+  personId       String              @map("person_id") @db.Uuid
+  person         PersonProfile       @relation(fields: [personId], references: [id], onDelete: Restrict)
+  /// The finalized assessment result the gap came from.
+  candidateId    String              @map("candidate_id") @db.Uuid
+  candidate      AssessmentCandidate @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  competencyId   String              @map("competency_id") @db.Uuid
+  competency     Competency          @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+  courseId       String?             @map("course_id") @db.Uuid
+  course         LearningCourse?     @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  /// course | coaching | mentoring | project | reading | other
+  actionType     String              @default("course") @map("action_type")
+  /// proposed | approved | in_progress | done | rejected | cancelled
+  status         String              @default("proposed")
+  /// Snapshot of the basis at recommendation time (0..100 scale).
+  gap            Int
+  expectedScore  Int                 @map("expected_score")
+  consensusScore Int                 @map("consensus_score")
+  /// The course's «تا نمره», weight and gap threshold («حداقل گپ») when it was recommended.
+  targetScore    Int?                @map("target_score")
+  minGap         Int                 @map("min_gap")
+  weight         Int
+  /// gap × weight (D-915).
+  rank           Int
+  enrollmentId   String?             @map("enrollment_id") @db.Uuid
+  enrollment     LearningEnrollment? @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  note           String?
+  decisionNote   String?             @map("decision_note")
+  decidedAt      DateTime?           @map("decided_at")
+  decidedById    String?             @map("decided_by_id") @db.Uuid
+  decidedBy      User?               @relation("PlanItemDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  doneAt         DateTime?           @map("done_at")
+  createdById    String?             @map("created_by_id") @db.Uuid
+  createdBy      User?               @relation("PlanItemCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  @@unique([candidateId, competencyId, courseId])
+  @@index([personId, status])
+  @@index([competencyId])
+  @@index([courseId])
+  @@index([enrollmentId])
+  @@map("development_plan_items")
+}
+
+// ───────────────────────────── 7f Assessment-centre finance (D-1401..D-1408) ─────────────────────────────
+
+/// A contract under which one or more centres are held («قرارداد کانون»). Amounts are whole units
+/// of `currency` (code scale in modules/assessment-finance/kinds.ts). Each covered centre gets an
+/// explicit share (`AssessmentContractCenter.amount`); nothing is spread implicitly (D-1402).
+model AssessmentContract {
+  id          String                     @id @default(uuid()) @db.Uuid
+  legacyId    String?                    @unique @map("legacy_id")
+  number      String                     @unique
+  title       String
+  /// Counterparty / service provider («طرف قرارداد»).
+  provider    String
+  startDate   DateTime?                  @map("start_date") @db.Date
+  endDate     DateTime?                  @map("end_date") @db.Date
+  totalAmount Decimal                    @map("total_amount") @db.Decimal(16, 0)
+  /// IRR | USD | EUR
+  currency    String                     @default("IRR")
+  /// draft | active | settled | terminated | cancelled
+  status      String                     @default("draft")
+  description String?
+  createdAt   DateTime                   @default(now()) @map("created_at")
+  updatedAt   DateTime                   @updatedAt @map("updated_at")
+  centers     AssessmentContractCenter[]
+  files       AssessmentContractFile[]
+  costs       AssessmentCenterCost[]
+
+  @@index([status])
+  @@map("assessment_contracts")
+}
+
+/// A centre covered by a contract with the share of the contract attributed to it and its basis.
+model AssessmentContractCenter {
+  contractId String             @map("contract_id") @db.Uuid
+  contract   AssessmentContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  centerId   String             @map("center_id") @db.Uuid
+  center     AssessmentCenter   @relation(fields: [centerId], references: [id], onDelete: Restrict)
+  amount     Decimal            @db.Decimal(16, 0)
+  /// Why this share (e.g. «۲۰ نفر از ۵۰ نفر قرارداد»); required when the contract covers several centres.
+  basis      String?
+  sortOrder  Int                @map("sort_order")
+
+  @@id([contractId, centerId])
+  @@index([centerId])
+  @@map("assessment_contract_centers")
+}
+
+/// A document of a contract (scan, annex, invoice).
+model AssessmentContractFile {
+  contractId String             @map("contract_id") @db.Uuid
+  contract   AssessmentContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  uploadId   String             @unique @map("upload_id") @db.Uuid
+  upload     UploadArtifact     @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  sortOrder  Int                @map("sort_order")
+
+  @@id([contractId, uploadId])
+  @@map("assessment_contract_files")
+}
+
+/// A cost of a centre (D-1403): `direct` = one candidate's own cost; `shared` = a centre cost split
+/// among chosen candidates by `method` (equal = computed at read time, manual = stored amounts).
+/// Never hard-deleted: `void` keeps it in the history but out of every total (D-1406).
+model AssessmentCenterCost {
+  id          String                @id @default(uuid()) @db.Uuid
+  legacyId    String?               @unique @map("legacy_id")
+  centerId    String                @map("center_id") @db.Uuid
+  center      AssessmentCenter      @relation(fields: [centerId], references: [id], onDelete: Restrict)
+  /// Optional: the contract (covering this centre) the cost is paid under.
+  contractId  String?               @map("contract_id") @db.Uuid
+  contract    AssessmentContract?   @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  /// direct | shared
+  kind        String
+  /// modules/assessment-finance/kinds.ts COST_CATEGORIES
+  category    String
+  title       String
+  amount      Decimal               @db.Decimal(16, 0)
+  currency    String                @default("IRR")
+  incurredOn  DateTime?             @map("incurred_on") @db.Date
+  /// Direct costs only.
+  candidateId String?               @map("candidate_id") @db.Uuid
+  candidate   AssessmentCandidate?  @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  /// Shared costs only: equal | manual
+  method      String?
+  /// active | void
+  status      String                @default("active")
+  voidReason  String?               @map("void_reason")
+  note        String?
+  createdAt   DateTime              @default(now()) @map("created_at")
+  updatedAt   DateTime              @updatedAt @map("updated_at")
+  shares      AssessmentCostShare[]
+
+  @@index([centerId])
+  @@index([contractId])
+  @@index([candidateId])
+  @@map("assessment_center_costs")
+}
+
+/// A candidate who bears part of a shared cost; `amount` only for the manual method (equal shares
+/// are computed from the cost amount and the number of rows, D-1404).
+model AssessmentCostShare {
+  costId      String               @map("cost_id") @db.Uuid
+  cost        AssessmentCenterCost @relation(fields: [costId], references: [id], onDelete: Cascade)
+  candidateId String               @map("candidate_id") @db.Uuid
+  candidate   AssessmentCandidate  @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  amount      Decimal?             @db.Decimal(16, 0)
+
+  @@id([costId, candidateId])
+  @@index([candidateId])
+  @@map("assessment_cost_shares")
+}
+
+// ───────────────────────────── Personal panel: messages to the centre head, feedback (D-1701..) ─────────────────────────────
+
+/// A message from a person to the head of the centre («ارتباط با رئیس مرکز», D-1705): an
+/// asynchronous thread, not a chat. Owned by the author's account; answered by holders of
+/// `admin.center_inbox`. `status`: received | in_review | answered | closed.
+model CenterMessage {
+  id             String              @id @default(uuid()) @db.Uuid
+  authorId       String              @map("author_id") @db.Uuid
+  author         User                @relation("CenterMessageAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  /// The author's linked person record when the message was sent (for the inbox; may be null).
+  personId       String?             @map("person_id") @db.Uuid
+  person         PersonProfile?      @relation(fields: [personId], references: [id], onDelete: SetNull)
+  subject        String
+  status         String              @default("received")
+  lastActivityAt DateTime            @default(now()) @map("last_activity_at")
+  /// Last time the author opened the thread; a staff post after it = «پاسخ تازه».
+  authorSeenAt   DateTime?           @map("author_seen_at")
+  closedAt       DateTime?           @map("closed_at")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+  posts          CenterMessagePost[]
+
+  @@index([authorId, lastActivityAt])
+  @@index([status, lastActivityAt])
+  @@map("center_messages")
+}
+
+/// One post of a message thread: the first text, the author's follow-ups and the staff replies.
+model CenterMessagePost {
+  id        String        @id @default(uuid()) @db.Uuid
+  messageId String        @map("message_id") @db.Uuid
+  message   CenterMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  authorId  String?       @map("author_id") @db.Uuid
+  author    User?         @relation("CenterMessagePostAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  /// true = written by the centre (inbox), false = by the message's author.
+  fromStaff Boolean       @map("from_staff")
+  body      String
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@index([messageId, createdAt])
+  @@map("center_message_posts")
+}
+
+/// An account's overall opinion of the system (1..5 stars + optional comment, D-1707): one per
+/// account, updated in place when the person changes it.
+model SystemFeedback {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([updatedAt])
+  @@map("system_feedback")
 }

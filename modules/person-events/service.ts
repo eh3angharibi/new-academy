@@ -12,7 +12,7 @@ type EventInput = {
   occurredAt: Date;
   title: string;
   detail?: string | null;
-  refType?: "assignment" | "candidate" | "enrollment" | "certificate";
+  refType?: "assignment" | "candidate" | "enrollment" | "certificate" | "development_plan_item";
   refId?: string;
   confidential?: boolean;
   actorId?: string | null;

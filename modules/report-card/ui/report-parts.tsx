@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/layout";
 import { DownloadIcon, FileIcon } from "@/components/ui/icons";
+import { Table, TableFrame } from "@/components/ui/table";
 import { formatDateFa } from "@/lib/date-fa";
 import { formatFileSize } from "@/lib/file-types";
 import { toPersianDigits } from "@/lib/normalize";
+import { cn } from "@/lib/utils";
 import { AC_HREF, detailedReportHref, recommendationOf } from "@/modules/assessment-centers/kinds";
 import type { AssessmentEntry, ProfileRow, ReportCard } from "../schema";
 
@@ -94,21 +97,19 @@ export function Opinions({ e }: { e: AssessmentEntry }) {
 export function AssessmentHistory({ rows }: { rows: AssessmentEntry[] }) {
   if (!rows.length) return <p className="text-sm text-muted-foreground">در کانونی شرکت نکرده است.</p>;
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
-        <thead className="bg-surface-muted text-xs text-muted-foreground">
+    <TableFrame>
+      <Table>
+        <thead>
           <tr>
             {["کانون", "سمت هدف", "وضعیت", "نتیجه‌ی نهایی", "توصیه", "تاریخ نهایی‌سازی"].map((h) => (
-              <th key={h} className="p-2 text-start font-medium">
-                {h}
-              </th>
+              <th key={h}>{h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.candidateId} className="border-t border-border">
-              <td className="p-2">
+            <tr key={r.candidateId}>
+              <td>
                 <Link href={`${AC_HREF}/${r.center.id}`} className="text-primary hover:underline">
                   {r.center.title}
                 </Link>
@@ -116,16 +117,16 @@ export function AssessmentHistory({ rows }: { rows: AssessmentEntry[] }) {
                   {r.center.code}
                 </span>
               </td>
-              <td className="p-2">{r.target}</td>
-              <td className="p-2">{r.statusLabel}</td>
-              <td className="p-2 tabular-nums">{fa(r.finalScore)}</td>
-              <td className="p-2">{recommendationBadge(r) ?? "—"}</td>
-              <td className="p-2 tabular-nums">{r.finalizedAt ? formatDateFa(r.finalizedAt) : "—"}</td>
+              <td>{r.target}</td>
+              <td>{r.statusLabel}</td>
+              <td className="tabular-nums">{fa(r.finalScore)}</td>
+              <td>{recommendationBadge(r) ?? "—"}</td>
+              <td className="tabular-nums">{r.finalizedAt ? formatDateFa(r.finalizedAt) : "—"}</td>
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
+    </TableFrame>
   );
 }
 
@@ -160,7 +161,7 @@ export function DetailedReports({ rows }: { rows: AssessmentEntry[] }) {
           {r.detailedReport ? (
             <a
               href={detailedReportHref(r.candidateId)}
-              className="no-print inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-secondary [&_svg]:size-4"
+              className={cn("no-print", buttonVariants({ size: "sm" }))}
             >
               <DownloadIcon />
               دانلود

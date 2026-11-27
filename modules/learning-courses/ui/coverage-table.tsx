@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Table, TableFrame } from "@/components/ui/table";
 import { toPersianDigits } from "@/lib/normalize";
 import { MODELS_HREF } from "@/modules/competency-models/rules";
 import { MANAGEMENT_LEVELS } from "@/modules/job-titles/levels";
@@ -37,31 +38,29 @@ function Cell({ c }: { c: CourseCoverageCell }) {
 /** Job family × level: how much of the expected competencies the catalogue can develop. */
 export function CourseCoverageTable({ rows }: { rows: CourseCoverageRow[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
-        <thead className="bg-surface-muted text-xs text-muted-foreground">
+    <TableFrame>
+      <Table>
+        <thead>
           <tr>
-            <th className="p-2 text-start font-medium">گروه شغلی</th>
+            <th>گروه شغلی</th>
             {MANAGEMENT_LEVELS.map((l) => (
-              <th key={l.value} className="p-2 text-start font-medium">
-                {l.label}
-              </th>
+              <th key={l.value}>{l.label}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.familyId} className="border-t border-border align-top">
-              <td className="p-2 font-medium">{r.familyName}</td>
+            <tr key={r.familyId} className="align-top">
+              <td className="font-medium">{r.familyName}</td>
               {r.cells.map((c) => (
-                <td key={c.level} className="p-2">
+                <td key={c.level}>
                   <Cell c={c} />
                 </td>
               ))}
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
+    </TableFrame>
   );
 }

@@ -72,6 +72,13 @@ export {
   TrendingDown as DowngradeIcon,
   Ban as RevokeIcon,
   Stamp as IssueIcon,
+  Wallet as FinanceIcon,
+  FileSignature as ContractIcon,
+  MessageSquare as MessageIcon,
+  Star as StarIcon,
+  Copy as CopyIcon,
+  KeyRound as LicenseIcon,
+  ExternalLink as ExternalLinkIcon,
 } from "lucide-react";
 
 export type { LucideIcon as IconType } from "lucide-react";

@@ -1,4 +1,5 @@
 import { Badge, DetailList } from "@/components/ui/layout";
+import { Table, TableFrame } from "@/components/ui/table";
 import { formatDateFa } from "@/lib/date-fa";
 import { toPersianDigits } from "@/lib/normalize";
 import { entryKindOf, entryStatusOf } from "../kinds";
@@ -64,26 +65,26 @@ export function EntryPathBreakdown({ p }: { p: EntryPathDto }) {
     return <p className="text-sm text-muted-foreground">هنوز انتصابی با این نحوه‌ی ورود ثبت نشده است.</p>;
   }
   return (
-    <table className="w-full text-sm">
-      <caption className="mb-2 text-start text-xs text-muted-foreground">
-        ورودی‌ها به تفکیک گروه شغلی و سطح
-      </caption>
-      <thead>
-        <tr className="border-b border-border text-start text-xs text-muted-foreground">
-          <th className="py-1.5 text-start font-medium">گروه شغلی</th>
-          <th className="py-1.5 text-start font-medium">سطح</th>
-          <th className="py-1.5 text-start font-medium">تعداد افراد</th>
-        </tr>
-      </thead>
-      <tbody>
-        {p.stats.byFamily.map((c) => (
-          <tr key={`${c.familyId}:${c.level}`} className="border-b border-border/60">
-            <td className="py-1.5">{c.familyName}</td>
-            <td className="py-1.5">{c.levelLabel}</td>
-            <td className="py-1.5 tabular-nums">{toPersianDigits(c.people)}</td>
+    <TableFrame>
+      <Table>
+        <caption>ورودی‌ها به تفکیک گروه شغلی و سطح</caption>
+        <thead>
+          <tr>
+            <th>گروه شغلی</th>
+            <th>سطح</th>
+            <th>تعداد افراد</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {p.stats.byFamily.map((c) => (
+            <tr key={`${c.familyId}:${c.level}`}>
+              <td>{c.familyName}</td>
+              <td>{c.levelLabel}</td>
+              <td className="tabular-nums">{toPersianDigits(c.people)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </TableFrame>
   );
 }

@@ -10,6 +10,8 @@ export const EVENT_KINDS = [
   { value: "result_finalized", label: "نتیجه‌ی کانون", tone: "success", group: "assessment" },
   { value: "result_reopened", label: "بازگشایی نتیجه", tone: "warning", group: "assessment" },
   { value: "detailed_report_attached", label: "کارنامه‌ی تفصیلی", tone: "info", group: "assessment" },
+  { value: "learning_recommended", label: "پیشنهاد دوره", tone: "primary", group: "learning" },
+  { value: "development_plan_status", label: "برنامه‌ی توسعه", tone: "neutral", group: "learning" },
   { value: "learning_enrolled", label: "ثبت‌نام دوره", tone: "info", group: "learning" },
   { value: "learning_completed", label: "پایان دوره", tone: "success", group: "learning" },
   { value: "certificate_issued", label: "صدور گواهینامه", tone: "success", group: "certificate" },

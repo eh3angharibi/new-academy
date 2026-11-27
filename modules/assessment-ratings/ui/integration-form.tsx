@@ -10,6 +10,7 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { FormGrid } from "@/components/ui/form-field";
 import { RetryIcon } from "@/components/ui/icons";
 import { Badge, DetailList } from "@/components/ui/layout";
+import { Table, TableFrame } from "@/components/ui/table";
 import { apiDelete } from "@/lib/api-client";
 import { notify } from "@/lib/notify";
 import { parseNumber, toPersianDigits } from "@/lib/normalize";
@@ -213,14 +214,14 @@ export function IntegrationResult({ view }: { view: IntegrationView }) {
           { label: "نهایی‌کننده", value: r.finalizedBy },
         ]}
       />
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-sm">
-          <thead className="bg-surface-muted text-xs text-muted-foreground">
+      <TableFrame>
+        <Table>
+          <thead>
             <tr>
-              <th className="p-2 text-start font-medium">شایستگی</th>
-              <th className="p-2 text-start font-medium">مورد انتظار</th>
-              <th className="p-2 text-start font-medium">توافقی</th>
-              <th className="p-2 text-start font-medium">گپ</th>
+              <th>شایستگی</th>
+              <th>مورد انتظار</th>
+              <th>توافقی</th>
+              <th>گپ</th>
             </tr>
           </thead>
           <tbody>
@@ -230,10 +231,10 @@ export function IntegrationResult({ view }: { view: IntegrationView }) {
                   ? it.expectedScore - it.consensusScore
                   : null;
               return (
-                <tr key={it.id} className="border-t border-border">
-                  <td className="p-2">{it.name}</td>
-                  <td className="p-2 tabular-nums">{fa(it.expectedScore)}</td>
-                  <td className="p-2 tabular-nums">
+                <tr key={it.id}>
+                  <td>{it.name}</td>
+                  <td className="tabular-nums">{fa(it.expectedScore)}</td>
+                  <td className="tabular-nums">
                     {it.scoring === "gate"
                       ? it.passed === null
                         ? "—"
@@ -249,8 +250,8 @@ export function IntegrationResult({ view }: { view: IntegrationView }) {
               );
             })}
           </tbody>
-        </table>
-      </div>
+        </Table>
+      </TableFrame>
       <div>
         <Button
           variant="outline"

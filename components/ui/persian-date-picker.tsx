@@ -73,7 +73,7 @@ export function PersianDatePicker({ value, onChange, placeholder = "۱۴۰۳/۰�
               setOpen(false);
             }
           }}
-          className={cn(fieldClass, "h-10 pe-16 tabular-nums")}
+          className={cn(fieldClass, "h-control pe-16 tabular-nums")}
         />
         <span className="absolute inset-y-0 end-2 flex items-center gap-1 text-muted-foreground">
           {value && !disabled && (

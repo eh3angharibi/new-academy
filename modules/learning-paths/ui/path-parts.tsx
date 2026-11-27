@@ -1,3 +1,4 @@
+import { ProgressTrack, type TrackTone } from "@/components/charts/tiles";
 import { ActiveBadge, Badge, DetailList } from "@/components/ui/layout";
 import { toPersianDigits } from "@/lib/normalize";
 import type { PathDto } from "../schema";
@@ -66,29 +67,7 @@ export function PathSummary({ p }: { p: PathDto }) {
   );
 }
 
-/** Thin progress bar 0..100. */
-export function ProgressBar({
-  value,
-  tone = "primary",
-}: {
-  value: number;
-  tone?: "primary" | "success" | "warning" | "danger";
-}) {
-  const color = { primary: "bg-primary", success: "bg-success", warning: "bg-warning", danger: "bg-danger" }[
-    tone
-  ];
-  return (
-    <div
-      className="h-2 w-full overflow-hidden rounded-full bg-surface-muted"
-      role="progressbar"
-      aria-valuenow={value}
-      aria-valuemin={0}
-      aria-valuemax={100}
-    >
-      <div
-        className={`h-full rounded-full ${color}`}
-        style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
-      />
-    </div>
-  );
+/** Progress of a path, 0..100 — the shared `ProgressTrack` with an accessible name. */
+export function ProgressBar({ value, tone = "primary" }: { value: number; tone?: TrackTone }) {
+  return <ProgressTrack percent={value} tone={tone} label="پیشرفت" />;
 }

@@ -16,6 +16,7 @@ import type { UploadDto } from "@/lib/file-types";
 import type { CompetencyCategory, ScoringMode } from "@/modules/competencies/categories";
 import {
   CRITERION_SOURCE_VALUES,
+  DEFAULT_MIN_GAP,
   DEFAULT_PASS_THRESHOLD,
   DELIVERY_MODE_VALUES,
   LEARNING_TYPE_VALUES,
@@ -54,6 +55,7 @@ export const learningCourseSchema = z
     description: zOptionalText(4000),
     syllabus: zOptionalText(8000),
     passThreshold: zInt(0, 100).default(DEFAULT_PASS_THRESHOLD),
+    minGap: zInt(0, 100).default(DEFAULT_MIN_GAP),
     familyIds: z.preprocess(toArray, zIdArray()),
     levels: z.preprocess(
       (v) => toArray(v).map((x) => Number(x)),
@@ -135,6 +137,8 @@ export type LearningCourseDto = {
   description: string | null;
   syllabus: string | null;
   passThreshold: number;
+  /** Only gaps strictly above this get the course recommended (D-918). */
+  minGap: number;
   families: { id: string; name: string }[];
   /** Empty = every level. */
   levels: number[];

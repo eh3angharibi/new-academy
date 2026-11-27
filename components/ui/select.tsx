@@ -101,7 +101,7 @@ export function Select(props: SingleProps | MultiProps) {
         data-invalid={props["aria-invalid"] || undefined}
         aria-describedby={props["aria-describedby"]}
         onClick={() => setOpen(!open)}
-        className={cn(fieldClass, "flex min-h-10 items-center justify-between gap-2 py-1.5 text-start")}
+        className={cn(fieldClass, "flex min-h-control items-center justify-between gap-2 py-1.5 text-start")}
       >
         {summary ?? <span className="text-muted-foreground/70">{placeholder}</span>}
         <span className="flex items-center gap-1 text-muted-foreground">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, CardTitle } from "@/components/ui/layout";
+import { Table, TableFrame } from "@/components/ui/table";
 import { formatNumberFa } from "@/lib/date-fa";
 import { cn } from "@/lib/utils";
 import { ChartView, type ChartProps } from "./chart";
@@ -49,13 +50,13 @@ export function ChartFigure({
 
 function DataTableView({ labels, series, unit }: Pick<ChartProps, "labels" | "series" | "unit">) {
   return (
-    <div className="mt-2 max-h-64 overflow-auto">
-      <table className="w-full text-start">
-        <thead className="text-muted-foreground">
+    <TableFrame className="mt-2 max-h-64 overflow-auto">
+      <Table className="text-xs">
+        <thead>
           <tr>
-            <th className="p-1 text-start font-medium" />
+            <th />
             {series.map((s) => (
-              <th key={s.label} className="p-1 text-start font-medium">
+              <th key={s.label}>
                 {s.label}
                 {unit && ` (${unit})`}
               </th>
@@ -64,18 +65,16 @@ function DataTableView({ labels, series, unit }: Pick<ChartProps, "labels" | "se
         </thead>
         <tbody className="tabular-nums">
           {labels.map((label, i) => (
-            <tr key={label} className="border-t border-border">
-              <td className="p-1">{label}</td>
+            <tr key={label}>
+              <td>{label}</td>
               {series.map((s) => (
-                <td key={s.label} className="p-1">
-                  {formatNumberFa(s.data[i] ?? null)}
-                </td>
+                <td key={s.label}>{formatNumberFa(s.data[i] ?? null)}</td>
               ))}
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
+    </TableFrame>
   );
 }
 

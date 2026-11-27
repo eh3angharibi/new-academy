@@ -13,7 +13,7 @@ export const levelsText = (levels: RatingScaleLevelDto[]) =>
 /** Proportional 0..100 bar of a scale's bands, low → high (right → left in RTL). */
 export function ScaleBar({ levels }: { levels: RatingScaleLevelDto[] }) {
   return (
-    <div className="flex w-full min-w-48 overflow-hidden rounded-md border border-border text-[11px]">
+    <div className="flex w-full min-w-48 overflow-hidden rounded-md border border-border text-2xs">
       {levels.map((l, i) => (
         <div
           key={l.id}

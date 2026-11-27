@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Meter, ShareBar, StatTile } from "@/components/charts/tiles";
+import { ChartView } from "@/components/charts/chart";
+import { Meter, ProgressTrack, ShareBar, StatTile } from "@/components/charts/tiles";
+import { Table, TableFrame } from "@/components/ui/table";
 import { formatNumberFa } from "@/lib/date-fa";
 import { PATHS_HREF } from "../kinds";
 import type { Metric, Overview } from "../overview";
@@ -20,64 +22,55 @@ export function MetricCard(props: {
 
 export { StatTile };
 
-/** Planned vs actual runs (and people) per quarter, as paired horizontal bars. */
+/** Planned vs actual runs per quarter (Chart.js); people counts in the table under it. */
 export function QuarterChart({ rows }: { rows: Overview["quarters"] }) {
-  const max = Math.max(1, ...rows.flatMap((r) => [r.plannedRuns, r.actualRuns]));
+  const shown = rows.filter((r) => r.quarter !== 0 || r.plannedRuns || r.actualRuns);
+  if (!shown.some((r) => r.plannedRuns || r.actualRuns)) {
+    return (
+      <p className="py-8 text-center text-sm text-muted-foreground">
+        برای این سال اجرایی برنامه‌ریزی نشده است.
+      </p>
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-5 rounded-sm bg-primary/30" aria-hidden /> برنامه
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-5 rounded-sm bg-primary" aria-hidden /> اجرا
-        </span>
-      </div>
-      {rows
-        .filter((r) => r.quarter !== 0 || r.plannedRuns || r.actualRuns)
-        .map((r) => (
-          <div key={r.quarter} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 text-sm">
-            <span className="text-xs">{r.label}</span>
-            <div className="flex flex-col gap-1">
-              <Bar
-                value={r.plannedRuns}
-                max={max}
-                className="bg-primary/30"
-                text={`${fa(r.plannedRuns)} اجرا · ${fa(r.plannedPeople)} نفر`}
-              />
-              <Bar
-                value={r.actualRuns}
-                max={max}
-                className="bg-primary"
-                text={`${fa(r.actualRuns)} اجرا · ${fa(r.actualPeople)} نفر`}
-              />
-            </div>
-          </div>
-        ))}
-    </div>
-  );
-}
-
-function Bar({
-  value,
-  max,
-  className,
-  text,
-}: {
-  value: number;
-  max: number;
-  className: string;
-  text: string;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <div className="h-3 flex-1 overflow-hidden rounded-e-sm">
-        <div
-          className={`h-full rounded-e-sm ${className}`}
-          style={{ width: `${(value / max) * 100}%`, minWidth: value ? 4 : 0 }}
-        />
-      </div>
-      <span className="w-32 shrink-0 text-xs tabular-nums text-muted-foreground">{text}</span>
+      <ChartView
+        type="bar"
+        labels={shown.map((r) => r.label)}
+        series={[
+          { label: "برنامه", data: shown.map((r) => r.plannedRuns), tone: "muted" },
+          { label: "اجرا", data: shown.map((r) => r.actualRuns) },
+        ]}
+        unit="اجرا"
+        ariaLabel="برنامه در برابر اجرا در هر فصل"
+      />
+      <details className="text-xs">
+        <summary className="cursor-pointer text-muted-foreground">نمایش جدولی (با تعداد نفرات)</summary>
+        <TableFrame className="mt-2">
+          <Table className="text-xs tabular-nums">
+            <thead>
+              <tr>
+                <th>فصل</th>
+                <th>برنامه</th>
+                <th>اجرا</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.quarter}>
+                  <td>{r.label}</td>
+                  <td>
+                    {fa(r.plannedRuns)} اجرا · {fa(r.plannedPeople)} نفر
+                  </td>
+                  <td>
+                    {fa(r.actualRuns)} اجرا · {fa(r.actualPeople)} نفر
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </TableFrame>
+      </details>
     </div>
   );
 }
@@ -121,9 +114,7 @@ export function PathsProgress({ rows }: { rows: Overview["paths"] }) {
               {fa(p.inScope)} نفر مشمول · {fa(p.completed)} تکمیل · میانگین {fa(p.avgProgress)}٪
             </span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${p.avgProgress}%` }} />
-          </div>
+          <ProgressTrack percent={p.avgProgress} label={`پیشرفت ${p.name}`} />
         </li>
       ))}
     </ul>

@@ -131,10 +131,7 @@ export async function getReportCard(personId: string): Promise<ReportCard> {
   const assessments = rows.map(toEntry);
   const latestRow = rows.find((r) => r.finalizedAt);
   const profile = latestRow ? await profileOf(latestRow.id) : [];
-  const [learning, organizing] = await Promise.all([
-    learningSection(personId, profile),
-    organizingSection(personId),
-  ]);
+  const [learning, organizing] = await Promise.all([learningSection(personId), organizingSection(personId)]);
   return {
     personId,
     latest: latestRow ? { ...toEntry(latestRow), profile } : null,

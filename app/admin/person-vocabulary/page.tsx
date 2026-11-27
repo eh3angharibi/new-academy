@@ -23,7 +23,7 @@ export default async function PersonVocabularyHubPage() {
           return (
             <li key={k.key}>
               <Link href={vocabularyHref(k)} className="group block h-full">
-                <Card className="flex h-full items-center gap-3 transition group-hover:border-primary group-hover:shadow-md">
+                <Card className="flex h-full items-center gap-3 transition group-hover:border-primary/60 group-hover:shadow-md">
                   <span className="flex flex-1 flex-col gap-1">
                     <span className="text-base font-semibold">{k.listTitle}</span>
                     <span className="text-sm text-muted-foreground">{k.description}</span>

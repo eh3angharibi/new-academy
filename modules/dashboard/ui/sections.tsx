@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChartFigure, ShareCard } from "@/components/charts/figure";
+import { barsHeight } from "@/components/charts/layout";
 import { StatTile } from "@/components/charts/tiles";
 import {
   AssessmentIcon,
@@ -25,8 +26,6 @@ import { peopleSection, postsSection } from "../people";
 
 const fa = (n: number | null) => formatNumberFa(n);
 const months = [...JALALI_MONTHS];
-/** Horizontal bars: enough height for every label. */
-const barsHeight = (n: number) => Math.max(160, n * 30 + 40);
 
 /** A titled block of dashboard cards. */
 export function DashSection({

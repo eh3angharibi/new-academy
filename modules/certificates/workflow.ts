@@ -3,13 +3,14 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { CurrentUser } from "@/lib/auth/session";
 import { dateToJalali, formatDateFa, isoDate, todayDate } from "@/lib/date-fa";
 import { db } from "@/lib/db";
-import { badRequest, notFound } from "@/lib/errors";
+import { badRequest, conflict, notFound } from "@/lib/errors";
 import { managementLevelLabel } from "@/modules/job-titles/levels";
 import { syncPersonCoresSafely } from "@/modules/cores/membership";
 import { assertDecision } from "@/modules/governance-decisions/service";
 import { recordPersonEvent } from "@/modules/person-events/service";
 import { CERT_NAME, certEventKindOf, certNumber, certState, validityEnd } from "./kinds";
 import { allowedActions, renewalStart, targetLevel } from "./rules";
+import { unmetIssueChecks } from "./service";
 import type { ActionValues, IssueValues } from "./schema";
 
 type Tx = Prisma.TransactionClient;
@@ -56,14 +57,22 @@ export async function issueCertificate(user: CurrentUser, id: string, v: IssueVa
   if (missing.length) {
     throw badRequest(`پیش از صدور، ${missing.join(" و ")} را در ویرایش گواهینامه ثبت کنید`);
   }
+  const unmet = await unmetIssueChecks(c);
+  if (unmet.length) {
+    throw conflict(
+      `پیش‌شرط‌های صدور دیگر برقرار نیست (${unmet.join("، ")})؛ نتیجه‌ی کانون پس از ثبت گواهینامه تغییر کرده یا بازگشایی شده است. گواهینامه را ویرایش و نتیجه یا دلیل عبور را به‌روز کنید`,
+    );
+  }
   await assertDecision(v.decisionId);
   const expiresAt = validityEnd(v.issuedAt);
   const number = await withNumbering(async (tx) => {
     const number = await nextNumber(tx, v.issuedAt);
-    await tx.professionalCertificate.update({
-      where: { id },
+    // Only a still-pending row is issued: a second, concurrent «صدور» finds nothing to change.
+    const { count } = await tx.professionalCertificate.updateMany({
+      where: { id, status: "pending" },
       data: { status: "valid", number, issuedAt: v.issuedAt, expiresAt, decisionId: v.decisionId },
     });
+    if (!count) throw conflict("این گواهینامه هم‌زمان صادر شده است؛ صفحه را تازه کنید");
     await tx.certificateEvent.create({
       data: {
         certificateId: id,
@@ -117,13 +126,22 @@ export async function applyCertificateAction(user: CurrentUser, id: string, v: A
     actorId: user.id,
   } as const;
 
+  // Each action applies only to the row as it was read (status and validity end): a second,
+  // concurrent submit of the same form changes nothing instead of renewing or closing twice.
+  const unchanged = { id, status: c.status, expiresAt: c.expiresAt };
+  const raced = () => conflict("این گواهینامه هم‌زمان تغییر کرده است؛ صفحه را تازه کنید");
+
   if (v.kind === "renewed") {
     const expiresAt = validityEnd(renewalStart(c.expiresAt!, v.occurredAt));
     const detail = `اعتبار از ${formatDateFa(c.expiresAt)} تا ${formatDateFa(expiresAt)} تمدید شد`;
-    await db.$transaction([
-      db.professionalCertificate.update({ where: { id }, data: { expiresAt } }),
-      db.certificateEvent.create({ data: { ...base, certificateId: id, kind: "renewed", detail } }),
-    ]);
+    await db.$transaction(async (tx) => {
+      const { count } = await tx.professionalCertificate.updateMany({
+        where: unchanged,
+        data: { expiresAt },
+      });
+      if (!count) throw raced();
+      await tx.certificateEvent.create({ data: { ...base, certificateId: id, kind: "renewed", detail } });
+    });
     await recordPersonEvent({
       ...personEvent,
       kind: "certificate_renewed",
@@ -135,13 +153,16 @@ export async function applyCertificateAction(user: CurrentUser, id: string, v: A
   }
 
   if (v.kind === "revoked") {
-    await db.$transaction([
-      db.professionalCertificate.update({
-        where: { id },
+    await db.$transaction(async (tx) => {
+      const { count } = await tx.professionalCertificate.updateMany({
+        where: unchanged,
         data: { status: "revoked", endedAt: v.occurredAt, endReason: v.reason },
-      }),
-      db.certificateEvent.create({ data: { ...base, certificateId: id, kind: "revoked", detail: v.reason } }),
-    ]);
+      });
+      if (!count) throw raced();
+      await tx.certificateEvent.create({
+        data: { ...base, certificateId: id, kind: "revoked", detail: v.reason },
+      });
+    });
     await recordPersonEvent({
       ...personEvent,
       kind: "certificate_revoked",
@@ -167,10 +188,11 @@ export async function applyCertificateAction(user: CurrentUser, id: string, v: A
   const change = `از سطح ${managementLevelLabel(c.level)} به ${managementLevelLabel(level)}`;
   const expiresAt = validityEnd(v.occurredAt);
   const nextId = await withNumbering(async (tx) => {
-    await tx.professionalCertificate.update({
-      where: { id },
+    const { count } = await tx.professionalCertificate.updateMany({
+      where: unchanged,
       data: { status: v.kind, endedAt: v.occurredAt, endReason: v.reason ?? certEventKindOf(v.kind).label },
     });
+    if (!count) throw raced();
     const number = await nextNumber(tx, v.occurredAt);
     const next = await tx.professionalCertificate.create({
       data: {

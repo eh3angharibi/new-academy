@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import type { SelectOption } from "@/components/ui/select";
 import type { CrudService } from "@/lib/crud";
-import { formatDateFa, isoDate } from "@/lib/date-fa";
+import { formatDateFa, isoDate, todayDate } from "@/lib/date-fa";
 import { db } from "@/lib/db";
 import { badRequest, conflict, notFound, registerTableLabels } from "@/lib/errors";
 import { fullName } from "@/lib/utils";
@@ -212,7 +212,13 @@ export async function addCandidate(needId: string, personId: string) {
   }
   const level = workPost.jobTitle.level;
   const cert = await db.professionalCertificate.findFirst({
-    where: { personId, familyId: workPost.jobTitle.familyId, status: "valid" },
+    // «معتبر و منقضی‌نشده», as the matcher offers it (D-1017).
+    where: {
+      personId,
+      familyId: workPost.jobTitle.familyId,
+      status: "valid",
+      expiresAt: { gte: todayDate() },
+    },
     select: { id: true, level: true },
   });
   const r = rank({
