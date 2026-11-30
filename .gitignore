@@ -51,3 +51,6 @@ next-env.d.ts
 
 # demo scenario output (ids of the last run)
 /scripts/demo-2026-11/last-run.json
+
+# Claude Code personal settings (local protection rules)
+.claude/settings.local.json

@@ -16,6 +16,7 @@ import {
   STRUCTURE_HREF,
   structureHref,
 } from "@/modules/positions/paths";
+import { toWorkPostRows } from "@/modules/work-posts/schema";
 import { workPostService } from "@/modules/work-posts/service";
 import { WorkPostTable } from "@/modules/work-posts/ui/work-post-table";
 
@@ -104,7 +105,9 @@ export default async function StructurePage({ searchParams }: PageProps<"/admin/
                   variant="outline"
                   icon={<AddIcon />}
                 >
-                  {selected ? `افزودن ${orgUnitKindLabel(defaultChildKind(selected.kind))}` : "واحد اصلی جدید"}
+                  {selected
+                    ? `افزودن ${orgUnitKindLabel(defaultChildKind(selected.kind))}`
+                    : "واحد اصلی جدید"}
                 </LinkButton>
                 {selected && (
                   <>
@@ -162,7 +165,7 @@ export default async function StructurePage({ searchParams }: PageProps<"/admin/
                 ابتدا با «واحد اصلی جدید» ریشه‌ی سازمان (مثلاً بنیاد یا هلدینگ) را تعریف کنید.
               </p>
             ) : (
-              <WorkPostTable rows={posts} showUnit={!selected} />
+              <WorkPostTable {...toWorkPostRows(posts)} showUnit={!selected} />
             )}
           </Card>
         </div>

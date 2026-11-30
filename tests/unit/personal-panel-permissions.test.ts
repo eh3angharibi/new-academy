@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { defaultPermissionsFor, panelsFor, VIEWER_PERMISSION_KEYS } from "@/lib/permissions";
 
-describe("personal-panel permissions (D-1702, D-1706)", () => {
+describe("personal-panel permissions (D-1702, D-1706, D-1906)", () => {
   it("gives the viewer role every section of the personal panel", () => {
     expect(defaultPermissionsFor("viewer").sort()).toEqual(
       [
         "viewer.contact",
+        "viewer.content",
         "viewer.feedback",
         "viewer.learning",
         "viewer.organizing",
@@ -13,7 +14,7 @@ describe("personal-panel permissions (D-1702, D-1706)", () => {
         "viewer.report_card",
       ].sort(),
     );
-    expect(VIEWER_PERMISSION_KEYS).toHaveLength(6);
+    expect(VIEWER_PERMISSION_KEYS).toHaveLength(7);
   });
 
   it("keeps the inbox and the feedback report out of the holding/company admin defaults", () => {

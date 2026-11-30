@@ -78,6 +78,9 @@ model User {
   centerMessagePosts  CenterMessagePost[]             @relation("CenterMessagePostAuthor")
   systemFeedback      SystemFeedback?
 
+  sharedContents  SharedContent[]       @relation("SharedContentCreatedBy")
+  contentAccesses SharedContentAccess[] @relation("SharedContentAccessUser")
+
   @@index([roleSlug])
   @@map("users")
 }
@@ -148,6 +151,8 @@ model UploadArtifact {
   courseSyllabi   LearningCourse[]         @relation("LearningCourseSyllabus")
   detailedReports AssessmentCandidate[]    @relation("CandidateDetailedReport")
   contractFiles   AssessmentContractFile[]
+  contentCovers   SharedContent[]          @relation("SharedContentCover")
+  contentFiles    SharedContent[]          @relation("SharedContentFile")
 
   @@map("upload_artifacts")
 }
@@ -359,6 +364,8 @@ model PersonProfile {
   successions         SuccessionCandidate[]
   centerMessages      CenterMessage[]
 
+  contentAudiences SharedContentAudience[]
+
   @@index([lastName, firstName])
   @@index([isActive, employmentStatus])
   @@index([genderId])
@@ -407,6 +414,8 @@ model OrgUnit {
   learningTargets      LearningPlanTarget[]
   successionRequests   SuccessionNeed[]      @relation("SuccessionRequestingUnit")
 
+  contentAudiences SharedContentAudience[]
+
   @@unique([parentId, name])
   @@index([provinceId])
   @@index([parentId, sortOrder])
@@ -433,6 +442,8 @@ model JobFamily {
   decisions           GovernanceDecision[]
   certificates        ProfessionalCertificate[]
   cores               ExpertCore[]
+
+  contentAudiences SharedContentAudience[]
 
   @@map("job_families")
 }
@@ -1433,6 +1444,8 @@ model ExpertCore {
   programs    CoreProgram[]
   proposals   CoreProposal[]
 
+  contentAudiences SharedContentAudience[]
+
   @@index([familyId])
   @@map("expert_cores")
 }
@@ -1817,4 +1830,84 @@ model SystemFeedback {
 
   @@index([updatedAt])
   @@map("system_feedback")
+}
+
+// ───────────────────────────── Shared content («اشتراک محتوا»، D-1901..D-1906) ─────────────────────────────
+
+/// A publication shared with people in the personal panel: magazine, journal, booklet, article,
+/// report, guide… Created as a draft; visible only while published and only to its audience.
+model SharedContent {
+  id          String                  @id @default(uuid()) @db.Uuid
+  title       String
+  /// magazine | journal | booklet | article | report | guide | other (modules/shared-content/kinds.ts)
+  kind        String
+  summary     String?
+  /// Free-text category (no category catalogue exists yet, D-1902) and tags.
+  category    String?
+  tags        String[]                @default([])
+  author      String?
+  publisher   String?
+  publishedOn DateTime?               @map("published_on") @db.Date
+  issueNo     String?                 @map("issue_no")
+  coverId     String?                 @map("cover_id") @db.Uuid
+  cover       UploadArtifact?         @relation("SharedContentCover", fields: [coverId], references: [id], onDelete: SetNull)
+  fileId      String?                 @map("file_id") @db.Uuid
+  file        UploadArtifact?         @relation("SharedContentFile", fields: [fileId], references: [id], onDelete: SetNull)
+  externalUrl String?                 @map("external_url")
+  /// draft | published | archived
+  status      String                  @default("draft")
+  /// Everyone with the personal-panel content permission (must be chosen explicitly, D-1903).
+  audienceAll Boolean                 @default(false) @map("audience_all")
+  /// First publication (kept when unpublished; a published-once record is archived, not deleted).
+  publishedAt DateTime?               @map("published_at")
+  archivedAt  DateTime?               @map("archived_at")
+  createdById String?                 @map("created_by_id") @db.Uuid
+  createdBy   User?                   @relation("SharedContentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime                @default(now()) @map("created_at")
+  updatedAt   DateTime                @updatedAt @map("updated_at")
+  audiences   SharedContentAudience[]
+  accesses    SharedContentAccess[]
+
+  @@index([status, publishedOn])
+  @@map("shared_contents")
+}
+
+/// One audience target of a content (D-1903): an org unit (holding/company subtree), a job family,
+/// a management level, a person or an expert core. Exactly the column of its `kind` is set.
+model SharedContentAudience {
+  id        String         @id @default(uuid()) @db.Uuid
+  contentId String         @map("content_id") @db.Uuid
+  content   SharedContent  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  /// unit | family | level | person | core
+  kind      String
+  orgUnitId String?        @map("org_unit_id") @db.Uuid
+  orgUnit   OrgUnit?       @relation(fields: [orgUnitId], references: [id], onDelete: Cascade)
+  familyId  String?        @map("family_id") @db.Uuid
+  family    JobFamily?     @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  level     Int?
+  personId  String?        @map("person_id") @db.Uuid
+  person    PersonProfile? @relation(fields: [personId], references: [id], onDelete: Cascade)
+  coreId    String?        @map("core_id") @db.Uuid
+  core      ExpertCore?    @relation(fields: [coreId], references: [id], onDelete: Cascade)
+
+  @@index([contentId, kind])
+  @@index([personId])
+  @@index([coreId])
+  @@map("shared_content_audiences")
+}
+
+/// A view or download by a personal-panel user (D-1905): counts for admins + access audit.
+model SharedContentAccess {
+  id        String        @id @default(uuid()) @db.Uuid
+  contentId String        @map("content_id") @db.Uuid
+  content   SharedContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  userId    String?       @map("user_id") @db.Uuid
+  user      User?         @relation("SharedContentAccessUser", fields: [userId], references: [id], onDelete: SetNull)
+  /// view | download
+  action    String
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@index([contentId, action])
+  @@index([userId])
+  @@map("shared_content_accesses")
 }

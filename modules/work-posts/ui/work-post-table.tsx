@@ -11,18 +11,20 @@ import { formatDateTimeFa } from "@/lib/date-fa";
 import { toPersianDigits } from "@/lib/normalize";
 import { levelBadge } from "@/modules/job-titles/ui/job-title-table";
 import { POSTS_API, STRUCTURE_HREF, structureHref } from "@/modules/positions/paths";
-import type { WorkPostDto } from "../schema";
+import { postDisplayLabel, type WorkPostRow } from "../schema";
 
 const status = (active: boolean) =>
   active ? <Badge tone="success">فعال</Badge> : <Badge tone="danger">غیرفعال</Badge>;
 
-const details: DataTableDetails<WorkPostDto> = {
+type PathOf = (p: WorkPostRow) => string[];
+
+const detailsFor = (pathOf: PathOf): DataTableDetails<WorkPostRow> => ({
   title: (p) => p.jobTitleName,
-  description: (p) => p.orgUnitPath.join(" / "),
+  description: (p) => pathOf(p).join(" / "),
   render: (p) => (
     <DetailList
       items={[
-        { label: "محل در سازمان", value: p.orgUnitPath.join(" / ") },
+        { label: "محل در سازمان", value: pathOf(p).join(" / ") },
         { label: "گروه شغلی", value: p.familyName },
         { label: "سطح", value: levelBadge(p) },
         { label: "ظرفیت", value: `${toPersianDigits(p.capacity)} نفر` },
@@ -48,20 +50,32 @@ const details: DataTableDetails<WorkPostDto> = {
       </LinkButton>
     </>
   ),
-};
+});
 
-/** Posts of one unit, or of the whole organisation when `showUnit` (adds the location column). */
-export function WorkPostTable({ rows, showUnit = false }: { rows: WorkPostDto[]; showUnit?: boolean }) {
-  const columns = useMemo<ColumnDef<WorkPostDto, unknown>[]>(
+/**
+ * Posts of one unit, or of the whole organisation when `showUnit` (adds the location column).
+ * `paths` holds each unit's path once (from `toWorkPostRows`, D-2001).
+ */
+export function WorkPostTable({
+  rows,
+  paths,
+  showUnit = false,
+}: {
+  rows: WorkPostRow[];
+  paths: Record<string, string[]>;
+  showUnit?: boolean;
+}) {
+  const details = useMemo(() => detailsFor((p) => paths[p.orgUnitId] ?? []), [paths]);
+  const columns = useMemo<ColumnDef<WorkPostRow, unknown>[]>(
     () => [
       { accessorKey: "jobTitleName", header: "عنوان شغل", meta: { primary: true } },
       ...(showUnit
         ? [
             {
               id: "place",
-              accessorFn: (r: WorkPostDto) => r.orgUnitPath.join(" / "),
+              accessorFn: (r: WorkPostRow) => (paths[r.orgUnitId] ?? []).join(" / "),
               header: "محل در سازمان",
-            } satisfies ColumnDef<WorkPostDto, unknown>,
+            } satisfies ColumnDef<WorkPostRow, unknown>,
           ]
         : []),
       { accessorKey: "familyName", header: "گروه شغلی" },
@@ -79,7 +93,7 @@ export function WorkPostTable({ rows, showUnit = false }: { rows: WorkPostDto[];
       },
       {
         id: "occupancy",
-        accessorFn: (r: WorkPostDto) => r.occupants.length,
+        accessorFn: (r: WorkPostRow) => r.occupants.length,
         header: "اشغال",
         cell: ({ row }) => {
           const p = row.original;
@@ -90,7 +104,7 @@ export function WorkPostTable({ rows, showUnit = false }: { rows: WorkPostDto[];
             </Badge>
           );
         },
-        meta: { csv: (r: WorkPostDto) => `${r.occupants.length}/${r.capacity}` },
+        meta: { csv: (r: WorkPostRow) => `${r.occupants.length}/${r.capacity}` },
       },
       {
         accessorKey: "isTarget",
@@ -113,13 +127,13 @@ export function WorkPostTable({ rows, showUnit = false }: { rows: WorkPostDto[];
             baseHref={`${STRUCTURE_HREF}/posts`}
             apiUrl={POSTS_API}
             id={row.original.id}
-            what={`پست «${row.original.displayLabel}»`}
+            what={`پست «${postDisplayLabel(row.original.jobTitleName, paths[row.original.orgUnitId] ?? [])}»`}
             canView={false}
           />
         ),
       },
     ],
-    [showUnit],
+    [showUnit, paths],
   );
   return (
     <DataTable

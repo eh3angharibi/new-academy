@@ -81,23 +81,43 @@ export async function assertAttachableUpload(
   }
 }
 
-/** Streams a stored artifact; documents download, images display inline. Never sniffed by the browser. */
+/** Turns «گزارش سالانه: ۱۴۰۵» into a file name with the stored file's extension. */
+export function downloadName(title: string, original: string): string {
+  const ext = original.includes(".") ? original.slice(original.lastIndexOf(".")) : "";
+  const base = title
+    .replace(/[\u0000-\u001f\u007f"<>|:*?\\/]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 150);
+  return `${base || "file"}${ext}`;
+}
+
+/**
+ * Streams a stored artifact; documents download, images display inline. Never sniffed by the browser.
+ * `fileName` replaces the stored original name in the download. An inline PDF drops the CSP `sandbox`
+ * (it would stop the browser's PDF viewer); the viewer keeps PDF scripts isolated itself (D-1904).
+ */
 export async function uploadResponse(
   id: string,
   disposition: "inline" | "attachment",
+  opts: { fileName?: string } = {},
 ): Promise<Response | null> {
   const row = await db.uploadArtifact.findUnique({ where: { id } });
   if (!row) return null;
   const data = await getStorage().get(row.fileId);
   if (!data) return null;
-  const ascii = row.originalName.replace(/[^\x20-\x7e]/g, "_");
+  const name = opts.fileName ?? row.originalName;
+  const ascii = name.replace(/[^\x20-\x7e]/g, "_");
+  const pdfViewer = disposition === "inline" && row.mimeType === "application/pdf";
   return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": row.mimeType,
       "Content-Length": String(data.length),
-      "Content-Disposition": `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(row.originalName)}`,
+      "Content-Disposition": `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
       "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      "Content-Security-Policy": pdfViewer
+        ? "default-src 'none'; object-src 'self'; frame-ancestors 'self'"
+        : "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
       "Cache-Control": "private, no-store",
     },
   });

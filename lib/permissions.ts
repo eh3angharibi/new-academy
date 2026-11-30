@@ -28,7 +28,7 @@ export const PERMISSIONS = [
   { key: "admin.excel_model", label: "مدل داده و نمونه‌ی اکسل", group: "admin" },
   { key: "admin.hr_core", label: "هسته‌ی منابع انسانی (افراد، پست، انتصاب)", group: "admin" },
   { key: "admin.capability_network", label: "شبکه‌ی قابلیت‌ها", group: "admin" },
-  { key: "admin.content", label: "اشتراک محتوا", group: "admin" },
+  { key: "admin.content", label: "محتوا و انتشارات (اشتراک محتوا)", group: "admin" },
   { key: "admin.competencies", label: "شایستگی‌ها", group: "admin" },
   { key: "admin.assessment_center", label: "کانون ارزیابی", group: "admin" },
   { key: "admin.assessment_finance", label: "امور مالی کانون ارزیابی (قرارداد و هزینه)", group: "admin" },
@@ -49,6 +49,7 @@ export const PERMISSIONS = [
   { key: "viewer.report_card", label: "کارنامه‌ی من (سنجش و ارزیابی)", group: "viewer" },
   { key: "viewer.learning", label: "آموزش و توسعه‌ی من (دوره‌ها و لایسنس)", group: "viewer" },
   { key: "viewer.organizing", label: "ساماندهی و پایش من (گواهینامه و هسته)", group: "viewer" },
+  { key: "viewer.content", label: "محتوا و انتشارات (کتابخانه‌ی من)", group: "viewer" },
   { key: "viewer.contact", label: "ارتباط با رئیس مرکز", group: "viewer" },
   { key: "viewer.feedback", label: "ثبت نظر درباره‌ی سامانه", group: "viewer" },
 ] as const satisfies readonly PermissionDef[];

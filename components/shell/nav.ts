@@ -257,7 +257,7 @@ export const NAV: Record<Panel, NavSection[]> = {
         },
         {
           href: "/admin/content-sharing",
-          label: "اشتراک محتوا",
+          label: "محتوا و انتشارات",
           icon: ShareIcon,
           permission: "admin.content",
         },
@@ -312,6 +312,17 @@ export const NAV: Record<Panel, NavSection[]> = {
           label: "ساماندهی و پایش من",
           icon: CertificateIcon,
           permission: "viewer.organizing",
+        },
+      ],
+    },
+    {
+      key: "library",
+      items: [
+        {
+          href: "/viewer/content",
+          label: "محتوا و انتشارات",
+          icon: ShareIcon,
+          permission: "viewer.content",
         },
       ],
     },

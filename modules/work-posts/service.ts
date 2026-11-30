@@ -7,7 +7,7 @@ import { assertJobTitle } from "@/modules/job-titles/service";
 import { isManagerialLevel, managementLevelLabel } from "@/modules/job-titles/levels";
 import { postOccupants } from "@/modules/assignments/service";
 import { orgUnitPaths } from "@/modules/org-units/service";
-import type { WorkPostDto, WorkPostValues } from "./schema";
+import { postDisplayLabel, type WorkPostDto, type WorkPostValues } from "./schema";
 
 registerTableLabels({ work_posts: "پست‌های سازمانی" });
 registerFieldLabels({ "work_posts.code": "کد پست" });
@@ -24,9 +24,6 @@ const ORDER: Prisma.WorkPostOrderByWithRelationInput[] = [
   { jobTitle: { name: "asc" } },
 ];
 
-/** Drops the root («بنیاد») from long labels only when the path is deeper than two levels. */
-const placeLabel = (path: string[]) => (path.length > 2 ? path.slice(1) : path).join(" / ");
-
 function toDto(r: Row, paths: Map<string, string[]>, occupants: string[] = []): WorkPostDto {
   const path = paths.get(r.orgUnitId) ?? [r.orgUnit.name];
   return {
@@ -40,7 +37,7 @@ function toDto(r: Row, paths: Map<string, string[]>, occupants: string[] = []): 
     level: r.jobTitle.level,
     levelLabel: managementLevelLabel(r.jobTitle.level),
     managerial: isManagerialLevel(r.jobTitle.level),
-    displayLabel: `${r.jobTitle.name} — ${placeLabel(path)}`,
+    displayLabel: postDisplayLabel(r.jobTitle.name, path),
     code: r.code,
     capacity: r.capacity,
     occupants,
