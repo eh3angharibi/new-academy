@@ -54,3 +54,9 @@ next-env.d.ts
 
 # Claude Code personal settings (local protection rules)
 .claude/settings.local.json
+
+# Agent skills installed by tools (not project code)
+/.agents/
+/.claude/skills/
+/.windsurf/
+/skills-lock.json

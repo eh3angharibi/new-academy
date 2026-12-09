@@ -34,6 +34,13 @@
 | `npx tsx scripts/import-entry-paths.ts`                            | ورود نحوه‌های ورود به مرکز و نگاشت شناسه‌های قبلی                                   |
 | `npx tsx scripts/demo-positions.ts [--remove]`                     | عنوان و پست آزمایشی (`legacy_id` «demo:…»)                                          |
 | `npx tsx --conditions=react-server scripts/scenario.ts [--remove]` | سناریوی کامل تستی (`docs/scenario.md`)                                              |
+| `npx tsx --require ./scripts/support/server-only-stub.cjs scripts/import-competencies.ts [--dry-run]` | ورود ۶۲ شایستگی AM و چمران ۱ (D-1501) |
+| `npx tsx --require ./scripts/support/server-only-stub.cjs scripts/import-competency-models.ts [--dry-run]` | ۱۹ مدل شایستگی پیش‌نویس AM و چمران ۱ (D-1502) |
+| `npx tsx --require ./scripts/support/server-only-stub.cjs scripts/demo-2026-11.ts [--remove]` | سناریوی نمایشی پرزنت `DEMO-2026-11` (`docs/demo-2026-11.md`) |
+| `npx tsx --require ./scripts/support/server-only-stub.cjs scripts/gap-course-test.ts [--remove]` | داده‌ی آزمایشی موتور پیشنهاد دوره از گپ (8c) |
+| `npx tsx --require ./scripts/support/server-only-stub.cjs scripts/test-assessment-finance.ts [--remove]` | داده‌ی آزمایشی امور مالی کانون (7f) |
+| `npx tsx --require ./scripts/support/server-only-stub.cjs scripts/import-data-entry.ts <file.xlsx> [--dry-run]` | ورود قالب پرشده‌ی `docs/data-entry/01..06` از راه سرویس‌ها؛ با هر خطا هیچ چیز نوشته نمی‌شود (D-2101) |
+| `node scripts/data-entry/dump-lists.mjs <out.json>` سپس `python scripts/data-entry/build_templates.py <out.json> docs/data-entry` | بازسازی شش قالب اکسل با فهرست‌های مجاز از dev (فقط‌خواندنی؛ نیاز به openpyxl) |
 
 مستندات:
 
@@ -44,6 +51,9 @@
 - [docs/design/organizing.md](docs/design/organizing.md) — ساماندهی و پایش: گواهینامه، هسته، جانشین‌پروری
 - [docs/design/dashboard.md](docs/design/dashboard.md) — داشبورد اصلی و نمودارها
 - [docs/scenario.md](docs/scenario.md) — سناریوی کامل تستی و نقاط تطبیق با نظام‌نامه
-- [docs/data-entry/](docs/data-entry/) — قالب‌های اکسل ورود داده (۵ کارپوشه)
+- [docs/demo-2026-11.md](docs/demo-2026-11.md) — سناریوی نمایشی پرزنت و مسیر صفحه‌ها
+- [docs/presentation-script.md](docs/presentation-script.md) — متن ارائه‌ی سامانه
+- [docs/review/integration-2026-11-25.md](docs/review/integration-2026-11-25.md) — بازنگری یکپارچگی ماژول‌ها
+- [docs/data-entry/](docs/data-entry/) — قالب‌های اکسل ورود داده (۶ کارپوشه؛ ورود: `scripts/import-data-entry.ts`)
 - [docs/PROGRESS.md](docs/PROGRESS.md) — پیشرفت فازها
 - [docs/DECISIONS.md](docs/DECISIONS.md) — تصمیم‌های فنی و کسب‌وکاری

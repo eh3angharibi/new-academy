@@ -8,7 +8,7 @@ The business logic from the official bylaws («نظام جامع توسعه مد
 Designs of the large modules (supersede the matching SPEC sections): `docs/design/assessment.md` (phases 6–7),
 `docs/design/learning.md` (phase 8), `docs/design/organizing.md` (phase 9), `docs/design/dashboard.md` (`/admin`).
 End-to-end test story + open bylaw questions: `docs/scenario.md` (`scripts/scenario.ts`, builds only through services — D-1201).
-Data-entry Excel templates: `docs/data-entry/` (no importer yet — D-1202).
+Data-entry Excel templates: `docs/data-entry/` (rebuild: `scripts/data-entry/`; import: `scripts/import-data-entry.ts` — D-1202, D-2101).
 The old Mongo/JS app (reference only) is `D:\Work\followup\rava-academy\rava-academy\releases\20260806161310`.
 
 ## Rules
