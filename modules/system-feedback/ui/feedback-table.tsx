@@ -6,6 +6,7 @@ import { DetailList } from "@/components/ui/layout";
 import { formatDateTimeFa } from "@/lib/date-fa";
 import { toPersianDigits } from "@/lib/normalize";
 import { processQuestions, questionKeys, type FeedbackRow } from "../schema";
+import { summarizeScores } from "../score-summary";
 
 const stars = (n: number) => (
   <span aria-label={`${toPersianDigits(n)} از ۵`} className="text-warning">
@@ -53,10 +54,14 @@ export function FeedbackTable({ rows }: { rows: FeedbackRow[] }) {
           <DetailList
             items={[
               { label: "موبایل", value: <span dir="ltr">{r.mobile}</span> },
-              { label: "امتیاز", value: stars(r.rating) },
-              ...questionKeys.map((key) => {
+              { label: "امتیاز کلی به سامانه", value: stars(r.rating) },
+              {
+                label: "میانگین امتیاز به خدمات مرکز",
+                value: summarizeScores(Object.values(r.answers)).label,
+              },
+              ...questionKeys.flatMap((key) => {
                 const answer = r.answers[key];
-                return { label: processQuestions[key], value: answer ? stars(Number(answer)) : "بدون پاسخ" };
+                return answer ? [{ label: processQuestions[key], value: stars(Number(answer)) }] : [];
               }),
               { label: "توضیح", value: <span className="whitespace-pre-line">{r.comment ?? "—"}</span> },
               { label: "اولین ثبت", value: formatDateTimeFa(r.createdAt) },

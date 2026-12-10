@@ -84,7 +84,7 @@ export const NAV: Record<Panel, NavSection[]> = {
         },
         {
           href: "/admin/system-feedback",
-          label: "نظرات کاربران درباره‌ی سامانه",
+          label: "نظرات کاربران",
           icon: StarIcon,
           permission: "admin.system_feedback",
         },

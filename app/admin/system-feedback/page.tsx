@@ -5,7 +5,13 @@ import { requirePage } from "@/lib/access";
 import { logReportAccess } from "@/lib/audit";
 import { formatNumberFa } from "@/lib/date-fa";
 import { toPersianDigits } from "@/lib/normalize";
-import { FEEDBACK_HREF, FEEDBACK_TITLE } from "@/modules/system-feedback/schema";
+import {
+  FEEDBACK_HREF,
+  FEEDBACK_TITLE,
+  processQuestions,
+  questionKeys,
+} from "@/modules/system-feedback/schema";
+import { summarizeScores } from "@/modules/system-feedback/score-summary";
 import { feedbackReport } from "@/modules/system-feedback/service";
 import { FeedbackTable } from "@/modules/system-feedback/ui/feedback-table";
 
@@ -25,7 +31,7 @@ export default async function SystemFeedbackPage() {
       <div className="grid gap-3 sm:grid-cols-2">
         <StatTile label="تعداد نظرها" icon={UsersIcon} value={toPersianDigits(r.count)} />
         <StatTile
-          label="میانگین امتیاز"
+          label="میانگین امتیاز کلی به سامانه"
           icon={StarIcon}
           value={r.average === null ? "—" : `${formatNumberFa(r.average)} از ۵`}
         />
@@ -39,6 +45,24 @@ export default async function SystemFeedbackPage() {
             .reverse()}
         />
       </Card>
+      <section className="mt-4" aria-labelledby="service-ratings">
+        <h2 id="service-ratings" className="mb-3 font-bold">
+          میانگین امتیاز هر خدمت
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {questionKeys.map((key) => {
+            const summary = summarizeScores(r.rows.map((row) => row.answers[key]));
+            return (
+              <StatTile
+                key={key}
+                label={processQuestions[key]}
+                value={summary.label}
+                hint={`${formatNumberFa(summary.count)} پاسخ`}
+              />
+            );
+          })}
+        </div>
+      </section>
       <Card className="mt-4">
         <FeedbackTable rows={r.rows} />
       </Card>
