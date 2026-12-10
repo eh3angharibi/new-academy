@@ -38,6 +38,13 @@ describe("Jalali conversion", () => {
     expect(isValidJalali(1403, 12, 30)).toBe(true);
     expect(isValidJalali(1403, 13, 1)).toBe(false);
   });
+
+  it.each([
+    [1.5, 1],
+    [1, 1.5],
+  ])("rejects fractional calendar components (%s, %s)", (month, day) => {
+    expect(isValidJalali(1403, month, day)).toBe(false);
+  });
 });
 
 describe("parse/format", () => {

@@ -133,7 +133,12 @@ export async function importCourses(book: XlsxBook, run: ImportRun) {
     title: "عنوان دوره", learningType: "نوع یادگیری", delivery: "شیوه‌ی اجرا", durationHours: "مدت (ساعت)",
     passThreshold: "حد قبولی", minGap: "حداقل گپ", competencies: "شایستگی‌های دوره",
   });
-  for (const k of new Set([...courseComps.keys(), ...courseFams.keys()])) {
-    if (!courses.has(k)) run.fail("شایستگی‌های دوره", null, "دوره‌ای در برگه‌های فرعی آمده که در برگه‌ی «دوره‌ها» نیست");
+  for (const [sheet, keys] of [
+    ["شایستگی‌های دوره", courseComps.keys()],
+    ["گروه‌های شغلی دوره", courseFams.keys()],
+  ] as const) {
+    for (const k of keys) {
+      if (!courses.has(k)) run.fail(sheet, null, "دوره‌ای در برگه‌های فرعی آمده که در برگه‌ی «دوره‌ها» نیست");
+    }
   }
 }

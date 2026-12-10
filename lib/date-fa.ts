@@ -118,8 +118,10 @@ export function isValidJalali(jy: number, jm: number, jd: number): boolean {
     Number.isInteger(jy) &&
     jy >= -61 &&
     jy <= 3177 &&
+    Number.isInteger(jm) &&
     jm >= 1 &&
     jm <= 12 &&
+    Number.isInteger(jd) &&
     jd >= 1 &&
     jd <= jalaliMonthLength(jy, jm)
   );

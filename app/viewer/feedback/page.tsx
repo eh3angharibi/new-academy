@@ -11,12 +11,12 @@ export default async function MyFeedbackPage() {
   const user = await requirePage({ permission: "viewer.feedback" });
   const current = await myFeedback(user.id);
   return (
-    <>
+    <div className="mx-auto w-full max-w-6xl">
       <PageHeader
         title="نظر شما درباره‌ی سامانه"
-        description="تجربه‌ی کلی خود از استفاده از سامانه را با ما در میان بگذارید. نظر شما فقط برای مدیران مرکز قابل مشاهده است."
+        description="به سامانه امتیاز بدهید و تجربه‌ی خود از خدمات مرکز را با ما در میان بگذارید. نظر شما فقط برای مدیران مرکز قابل مشاهده است."
       />
-      <Card className="max-w-2xl">
+      <Card>
         {current && (
           <p className="mb-4 text-sm text-muted-foreground">
             آخرین نظر شما در {formatDateTimeFa(current.updatedAt)} ثبت شده است؛ هر زمان بخواهید می‌توانید آن
@@ -25,6 +25,6 @@ export default async function MyFeedbackPage() {
         )}
         <FeedbackForm current={current} />
       </Card>
-    </>
+    </div>
   );
 }

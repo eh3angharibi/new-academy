@@ -5,7 +5,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { DetailList } from "@/components/ui/layout";
 import { formatDateTimeFa } from "@/lib/date-fa";
 import { toPersianDigits } from "@/lib/normalize";
-import type { FeedbackRow } from "../schema";
+import { processQuestions, questionKeys, type FeedbackRow } from "../schema";
 
 const stars = (n: number) => (
   <span aria-label={`${toPersianDigits(n)} از ۵`} className="text-warning">
@@ -54,6 +54,10 @@ export function FeedbackTable({ rows }: { rows: FeedbackRow[] }) {
             items={[
               { label: "موبایل", value: <span dir="ltr">{r.mobile}</span> },
               { label: "امتیاز", value: stars(r.rating) },
+              ...questionKeys.map((key) => {
+                const answer = r.answers[key];
+                return { label: processQuestions[key], value: answer ? stars(Number(answer)) : "بدون پاسخ" };
+              }),
               { label: "توضیح", value: <span className="whitespace-pre-line">{r.comment ?? "—"}</span> },
               { label: "اولین ثبت", value: formatDateTimeFa(r.createdAt) },
               { label: "آخرین تغییر", value: formatDateTimeFa(r.updatedAt) },

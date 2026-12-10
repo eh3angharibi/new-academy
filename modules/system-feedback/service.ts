@@ -5,18 +5,26 @@ import { db } from "@/lib/db";
 import { round, toPersianDigits } from "@/lib/normalize";
 import { fullName } from "@/lib/utils";
 import type { FeedbackReport, FeedbackValues, MyFeedbackDto } from "./schema";
+import { processAnswersSchema } from "./schema";
 
 /** The account's own current opinion (D-1707: one per account, changeable). */
 export async function myFeedback(userId: string): Promise<MyFeedbackDto> {
   const f = await db.systemFeedback.findUnique({ where: { userId } });
-  return f ? { rating: f.rating, comment: f.comment, updatedAt: f.updatedAt.toISOString() } : null;
+  return f
+    ? {
+        rating: f.rating,
+        comment: f.comment,
+        answers: processAnswersSchema.parse(f.answers),
+        updatedAt: f.updatedAt.toISOString(),
+      }
+    : null;
 }
 
 export async function saveMyFeedback(user: CurrentUser, v: FeedbackValues) {
   const f = await db.systemFeedback.upsert({
     where: { userId: user.id },
-    create: { userId: user.id, rating: v.rating, comment: v.comment },
-    update: { rating: v.rating, comment: v.comment },
+    create: { userId: user.id, ...v },
+    update: v,
   });
   await logAdminChange({
     actor: user,
@@ -48,6 +56,7 @@ export async function feedbackReport(): Promise<FeedbackReport> {
       roleName: r.user.role.name,
       rating: r.rating,
       comment: r.comment,
+      answers: processAnswersSchema.parse(r.answers),
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
     })),

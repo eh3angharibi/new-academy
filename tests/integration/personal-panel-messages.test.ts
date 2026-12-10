@@ -122,9 +122,10 @@ describe("system feedback (D-1707)", () => {
     expect((await call(saveFeedback, { method: "PUT", cookie: a.cookie, body: { rating: 6 } })).status).toBe(
       400,
     );
-    expect((await call(saveFeedback, { method: "PUT", cookie: a.cookie, body: { rating: 2 } })).status).toBe(
-      200,
-    );
+    const answers = { registration: "4", training: "unused" };
+    expect(
+      (await call(saveFeedback, { method: "PUT", cookie: a.cookie, body: { rating: 2, answers } })).status,
+    ).toBe(200);
     expect(
       (await call(saveFeedback, { method: "PUT", cookie: a.cookie, body: { rating: 5, comment: "عالی" } }))
         .status,
@@ -135,6 +136,7 @@ describe("system feedback (D-1707)", () => {
     expect((await call(myFeedback, { cookie: a.cookie })).json.item).toMatchObject({
       rating: 5,
       comment: "عالی",
+      answers: { registration: "4" },
     });
     expect((await call(myFeedback, { cookie: b.cookie })).json.item.comment).toBeNull();
 
@@ -145,6 +147,9 @@ describe("system feedback (D-1707)", () => {
     const admin = await createUser("super_admin");
     const report = await call(feedbackReport, { cookie: admin.cookie });
     expect(report.json).toMatchObject({ count: 2, average: 4.5, distribution: [0, 0, 0, 1, 1] });
+    expect(report.json.rows).toContainEqual(
+      expect.objectContaining({ rating: 5, answers: { registration: "4" } }),
+    );
     expect(await db.reportAuditLog.count({ where: { reportKey: "system_feedback" } })).toBe(1);
   });
 });

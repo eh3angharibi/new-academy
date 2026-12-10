@@ -93,9 +93,9 @@ describe("entry paths API", () => {
 
   it("offers options by purpose, keeps inactive values for their records, and deletes unused paths", async () => {
     const { cookie } = await createUser("super_admin");
-    const ch = (await call(create, { cookie, body: { name: "چمران ۱", kind: "talent" } })).json.item;
-    const app = (await call(create, { cookie, body: { name: "انتصابات", kind: "appointment" } })).json.item;
-    await call(create, { cookie, body: { name: "دوره‌های توسعه‌ای", kind: "development" } });
+    const ch = (await call(create, { cookie, body: { name: "چمران ۱", kind: "talent", sortOrder: 2 } })).json.item;
+    const app = (await call(create, { cookie, body: { name: "انتصابات", kind: "appointment", sortOrder: 1 } })).json.item;
+    await call(create, { cookie, body: { name: "دوره‌های توسعه‌ای", kind: "development", sortOrder: 3 } });
 
     const labels = async (...args: Parameters<typeof entryPathOptions>) =>
       (await entryPathOptions(...args)).map((o) => o.label);
