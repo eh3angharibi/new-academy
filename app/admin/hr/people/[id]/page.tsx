@@ -7,6 +7,7 @@ import { can, requirePage } from "@/lib/access";
 import { ASSIGNMENTS_HREF } from "@/modules/assignments/constants";
 import { assignmentService } from "@/modules/assignments/service";
 import { AssignmentTable } from "@/modules/assignments/ui/assignment-table";
+import { PersonTags } from "@/modules/behavior-tags/ui/person-tags";
 import { developmentNeeds } from "@/modules/development-plans/service";
 import { DevelopmentNeeds } from "@/modules/development-plans/ui/development-needs";
 import { PEOPLE_API, PEOPLE_HREF } from "@/modules/people/constants";
@@ -62,6 +63,10 @@ export default async function PersonShowPage({ params }: PageProps<"/admin/hr/pe
       />
       <Card>
         <PersonDetails person={person} />
+      </Card>
+      <Card className="mt-4">
+        <CardTitle>برچسب‌های رفتاری</CardTitle>
+        <PersonTags personId={person.id} sources={["hr"]} />
       </Card>
       <Card className="mt-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

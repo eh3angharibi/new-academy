@@ -80,6 +80,7 @@ model User {
 
   sharedContents  SharedContent[]       @relation("SharedContentCreatedBy")
   contentAccesses SharedContentAccess[] @relation("SharedContentAccessUser")
+  recordedBehaviorTags PersonBehaviorTag[]
 
   @@index([roleSlug])
   @@map("users")
@@ -365,6 +366,7 @@ model PersonProfile {
   centerMessages      CenterMessage[]
 
   contentAudiences SharedContentAudience[]
+  behaviorTags     PersonBehaviorTag[]
 
   @@index([lastName, firstName])
   @@index([isActive, employmentStatus])
@@ -379,6 +381,46 @@ model PersonProfile {
   @@index([provinceId])
   @@index([countyId])
   @@map("person_profiles")
+}
+
+model BehaviorTag {
+  id          String              @id @default(uuid()) @db.Uuid
+  name        String
+  nameKey     String              @unique @map("name_key")
+  color       String              @default("#0f766e")
+  category    String?
+  isActive    Boolean             @default(true) @map("is_active")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+  assignments PersonBehaviorTag[]
+
+  @@map("behavior_tags")
+}
+
+enum BehaviorTagSource {
+  hr
+  assessment
+  learning
+  organizing
+
+  @@map("behavior_tag_source")
+}
+
+model PersonBehaviorTag {
+  id           String            @id @default(uuid()) @db.Uuid
+  personId     String            @map("person_id") @db.Uuid
+  person       PersonProfile     @relation(fields: [personId], references: [id], onDelete: Cascade)
+  tagId        String            @map("tag_id") @db.Uuid
+  tag          BehaviorTag       @relation(fields: [tagId], references: [id], onDelete: Restrict)
+  source       BehaviorTagSource
+  recordedById String?           @map("recorded_by_id") @db.Uuid
+  recordedBy   User?             @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now()) @map("created_at")
+
+  @@unique([personId, tagId, source])
+  @@index([tagId])
+  @@index([recordedById])
+  @@map("person_behavior_tags")
 }
 
 // ───────────────────────────── 5.2 Organisation & job catalogue ─────────────────────────────

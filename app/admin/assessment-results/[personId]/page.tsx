@@ -7,6 +7,7 @@ import { PrintButton } from "@/components/ui/print-button";
 import { requirePage } from "@/lib/access";
 import { logReportAccess } from "@/lib/audit";
 import { formatDateFa } from "@/lib/date-fa";
+import { PersonTags } from "@/modules/behavior-tags/ui/person-tags";
 import { PEOPLE_HREF } from "@/modules/people/constants";
 import { personService } from "@/modules/people/service";
 import { PersonDetails } from "@/modules/people/ui/person-details";
@@ -38,6 +39,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 /** Jump links to the sections of a long report card (screen only). */
 const SECTIONS: [string, string][] = [
   ["person", "اطلاعات فرد"],
+  ["behavior-tags", "برچسب‌های رفتاری"],
   ["charts", "مقایسه‌ی شایستگی‌ها"],
   ["profile", "نیم‌رخ"],
   ["assessments", "کانون‌ها"],
@@ -116,6 +118,9 @@ export default async function ReportCardPage({ params }: PageProps<"/admin/asses
 
       <Section id="person" title="اطلاعات فرد">
         <PersonDetails person={person} />
+      </Section>
+      <Section id="behavior-tags" title="برچسب‌های رفتاری">
+        <PersonTags personId={person.id} sources={["assessment"]} />
       </Section>
 
       {e && (

@@ -31,12 +31,14 @@ import {
   type IconType,
 } from "@/components/ui/icons";
 import type { Panel, PermissionKey } from "@/lib/permissions";
+import { TAG_ACCESS } from "@/modules/behavior-tags/access";
 
 export type NavItem = {
   href: string;
   label: string;
   icon: IconType;
   permission?: PermissionKey;
+  anyOf?: PermissionKey[];
   superOnly?: boolean;
   /** Sub-pages shown indented under this item (one level, D-1601). */
   children?: NavItem[];
@@ -94,7 +96,7 @@ export const NAV: Record<Panel, NavSection[]> = {
           icon: DictionaryIcon,
           permission: "admin.person_vocabulary",
         },
-        { href: "/admin/tags", label: "تگ‌ها و برچسب‌ها", icon: TagsIcon, permission: "admin.hr_core" },
+        { href: "/admin/tags", label: "تگ‌ها و برچسب‌ها", icon: TagsIcon, anyOf: TAG_ACCESS.anyOf },
         {
           href: "/admin/categories",
           label: "دسته‌بندی‌ها",

@@ -38,9 +38,12 @@ export async function importFinance(book: XlsxBook, run: ImportRun) {
   };
 
   const covered = new Map<string, { centerId: string; amount?: string; basis?: string }[]>();
+  const contractRows = sheetRows(book, "قراردادها");
+  const numbersInFile = new Set(contractRows.map((r) => searchKey(r.get("شماره قرارداد"))));
   await run.each(sheetRows(book, "کانون‌های قرارداد"), async (r) => {
     const k = searchKey(r.get("شماره قرارداد"));
     if (!k) throw badRequest("«شماره قرارداد» الزامی است");
+    if (!numbersInFile.has(k)) throw badRequest("شماره قرارداد این کانون باید در برگه‌ی «قراردادها» هم باشد");
     const row = { centerId: center(r.get("کد کانون")).id, amount: num(r.get("سهم مبلغ")), basis: r.opt("مبنای سهم") };
     covered.set(k, [...(covered.get(k) ?? []), row]);
     return read();
@@ -50,9 +53,9 @@ export async function importFinance(book: XlsxBook, run: ImportRun) {
   for (const c of await db.assessmentContract.findMany({ select: { id: true, number: true, centers: { select: { centerId: true } } } })) {
     contracts.set(c.number, { id: c.id, centerIds: c.centers.map((x) => x.centerId) });
   }
-  await run.each(sheetRows(book, "قراردادها"), async (r) => {
+  await run.each(contractRows, async (r) => {
     const number = r.get("شماره قرارداد");
-    if (number && contracts.find(number)) return skipped(`قرارداد ${number} از قبل هست`);
+    if (number && contracts.find(number)) return skipped(`قرارداد ${number} از قبل هست؛ تغییر کانون‌ها و سهم‌ها از داخل سامانه انجام می‌شود`);
     const values = contractSchema.parse({
       number,
       title: r.get("عنوان"),

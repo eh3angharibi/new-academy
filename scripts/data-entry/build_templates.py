@@ -12,6 +12,7 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter as L
 from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.workbook.defined_name import DefinedName
 
 ref = json.load(open(sys.argv[1], encoding="utf8"))
 OUT = sys.argv[2]
@@ -112,11 +113,12 @@ class Book:
                 cell.comment = Comment(c["note"], "راهنما", width=260, height=110)
             ws.column_dimensions[L(i)].width = c["w"]
             if c["text"]:
-                for r in range(2, len(rows) + 202):
-                    ws.cell(r, i).number_format = "@"
+                ws.column_dimensions[L(i)].number_format = "@"
             src = c["sheetref"] or (self.list_ref(c["h"], c["lst"]) if c["lst"] else None)
             if src:
-                dv = DataValidation(type="list", formula1="=" + src, allow_blank=True, showErrorMessage=True,
+                name = f"Choices_{len(self.wb.defined_names) + 1}"
+                self.wb.defined_names.add(DefinedName(name, attr_text=src))
+                dv = DataValidation(type="list", formula1=name, allow_blank=True, showErrorMessage=True,
                                     errorStyle="stop" if c["strict"] else "warning", errorTitle="مقدار نامعتبر",
                                     error="یکی از گزینه‌های فهرست را انتخاب کنید." if c["strict"]
                                     else "این مقدار در فهرست نیست؛ اگر مطمئنید «Yes» را بزنید.")
@@ -126,6 +128,8 @@ class Book:
             for i, v in enumerate(row, 1):
                 cell = ws.cell(r, i, v if v not in (None, "") else None)
                 cell.font, cell.fill = BODY, PREFILL
+                if cols[i - 1]["text"]:
+                    cell.number_format = "@"
         ws.row_dimensions[1].height = 36
         ws.auto_filter.ref = f"A1:{L(len(cols))}1"
         self.sheets.append((name, purpose, cols))
@@ -221,9 +225,10 @@ b.save("01-سازمان-و-مشاغل.xlsx")
 b = Book("قالب ورود داده — افراد و اتصال فرد به پست", [
     "کد ملی شناسه‌ی هر فرد است: فردی که کد ملی‌اش در سامانه هست دوباره ساخته نمی‌شود.",
     "برای اتصال فرد به پست، پست باید از قبل تعریف شده باشد (قالب ۰۱).",
+    "اطلاعات فردی با کد ملی موجود به‌روزرسانی نمی‌شود. برای انتصاب چنین فردی، فقط برگه‌ی «اتصال فرد و شغل» را پر کنید.",
 ])
 b.sheet("افراد", "پرونده‌ی افراد (هم شاغلان و هم داوطلبان).", [
-    col("کد ملی", True, 14, text=True, note="۱۰ رقم با صفرِ اول.", ex="0012345678"),
+    col("کد ملی", True, 14, text=True, note="۱۰ رقم با رقم کنترل معتبر؛ صفرهای اول حفظ شوند.", ex="0012345679"),
     col("نام", True, 16, ex="علی"), col("نام خانوادگی", True, 20, ex="محمدی"),
     col("شماره موبایل", w=14, text=True, ex="09121234567"),
     col("سن", w=8, ex="35"),
@@ -380,7 +385,7 @@ b.sheet("کانون‌های قرارداد", "هر ردیف یک کانونِ �
     col("مبنای سهم", w=36, note="الزامی وقتی قرارداد چند کانون دارد.", ex="۲۰ نفر از ۵۰ نفر قرارداد"),
 ])
 b.sheet("هزینه‌ها", "هزینه‌ی مستقیم یک فرد، یا هزینه‌ی مشترک کانون که بین افراد تقسیم می‌شود.", [
-    col("شناسه‌ی هزینه", True, 12, text=True, note="شناسه‌ی دلخواه و یکتا در همین فایل، برای ارجاع از برگه‌ی «سهم افراد».", ex="H-1"),
+    col("شناسه‌ی هزینه", True, 12, text=True, note="در فایل یکتا باشد. برای هزینه‌ی جدید در همان کانون، حتی در فایل بعدی، شناسه‌ی تازه بدهید.", ex="H-1"),
     col("کد کانون", True, 30, lst=CENTERS or None, strict=False, note=center_note),
     col("نوع هزینه", True, 20, lst=COST_KINDS),
     col("دسته", True, 22, lst=COST_CATEGORIES, ex="حق‌الزحمه‌ی ارزیابان"),

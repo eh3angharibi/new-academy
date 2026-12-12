@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["soap", "bcryptjs", "pg"],
+  experimental: {
+    // Avoid stale development compilations that repeatedly invalidate the browser's HMR hash.
+    turbopackFileSystemCacheForDev: false,
+  },
   turbopack: {
     rules: {
       "*.css": {

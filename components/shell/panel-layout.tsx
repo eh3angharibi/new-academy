@@ -9,7 +9,7 @@ import { navItems } from "./nav";
 export async function PanelLayout({ panel, children }: { panel: Panel; children: ReactNode }) {
   const user = await requirePage({ panel });
   const allowedHrefs = navItems(panel)
-    .filter((i) => hasAccess(user, { permission: i.permission, superOnly: i.superOnly }))
+    .filter((i) => hasAccess(user, { permission: i.permission, anyOf: i.anyOf, superOnly: i.superOnly }))
     .map((i) => i.href);
   const title = PANELS.find((p) => p.key === panel)!.title;
   return (
