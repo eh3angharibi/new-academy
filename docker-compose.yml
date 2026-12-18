@@ -1,5 +1,5 @@
 # Development stack: `docker compose up -d postgres` then `npm run dev`,
-# or `docker compose up --build` to run the production image as well.
+# or `docker compose --profile app up --build` to run the production image as well.
 services:
   postgres:
     image: postgres:16
@@ -26,6 +26,7 @@ services:
         condition: service_healthy
     env_file: .env
     environment:
+      NODE_ENV: production
       DATABASE_URL: postgresql://rava:rava@postgres:5432/rava_academy?schema=public
       UPLOAD_DIR: /data/uploads
       PORT: "3012"

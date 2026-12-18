@@ -19,6 +19,7 @@ export const exposeDevCode = () =>
  * expired codes are purged on every request.
  */
 export async function issueOtp(phone: string, kind: number): Promise<{ code: string }> {
+  const sender = getSmsSender();
   const now = new Date();
   await db.otp.deleteMany({ where: { expiresAt: { lt: now } } });
   const recent = await db.otp.count({
@@ -32,9 +33,9 @@ export async function issueOtp(phone: string, kind: number): Promise<{ code: str
     data: { phone, kind, codeHash: hashCode(code), expiresAt: new Date(now.getTime() + OTP_TTL_MS) },
   });
   try {
-    await getSmsSender().sendPattern(phone, [code]);
-  } catch (e) {
-    logger.error("otp.sms_failed", e);
+    await sender.sendPattern(phone, [code]);
+  } catch {
+    logger.error("otp.sms_failed");
     throw new AppError(502, "ارسال پیامک با خطا مواجه شد؛ لطفاً دوباره تلاش کنید");
   }
   return { code };

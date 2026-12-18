@@ -1,6 +1,9 @@
 node_modules
 .next
 .env
+.env.*
+generated
+*.tsbuildinfo
 storage
 playwright-report
 test-results

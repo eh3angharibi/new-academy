@@ -7,6 +7,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "../generated/prisma/client";
 import { normalizeMobile } from "../lib/normalize";
+import { testDatabaseUrl } from "../lib/test-database";
 import { DEMO_PASSWORD, DEMO_USERS } from "./seed-data/demo-users";
 import { seedCenterReviewCriteria } from "./seed-data/center-review-criteria";
 import { seedJobFamilies } from "./seed-data/job-families";
@@ -50,7 +51,7 @@ const steps: SeedStep[] = [
   {
     name: "demo-users",
     run: async (db) => {
-      if (process.env.NODE_ENV === "production") return;
+      if (process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "test") return;
       const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
       for (const u of DEMO_USERS) {
         await db.user.upsert({
@@ -78,6 +79,12 @@ async function reset(db: PrismaClient) {
 }
 
 async function main() {
+  if (process.argv.includes("--reset")) {
+    if (process.env.NODE_ENV !== "test" || process.env.SEED_PROFILE !== "e2e") {
+      throw new Error("Reset is restricted to Playwright test setup");
+    }
+    testDatabaseUrl(process.env.DATABASE_URL, "e2e");
+  }
   const db = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL ?? "" }),
   });

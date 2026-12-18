@@ -57,7 +57,8 @@ let storage: FileStorage | null = null;
 export function getStorage(): FileStorage {
   if (!storage) {
     const dir = process.env.UPLOAD_DIR || "./storage/uploads";
-    storage = new LocalFileStorage(path.resolve(process.cwd(), dir));
+    // Runtime uploads live outside the release. Never trace the working tree into standalone.
+    storage = new LocalFileStorage(path.resolve(/* turbopackIgnore: true */ process.cwd(), dir));
   }
   return storage;
 }

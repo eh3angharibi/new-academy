@@ -5,6 +5,7 @@
 import "dotenv/config";
 import { execSync } from "node:child_process";
 import { Client } from "pg";
+import { testDatabaseUrl } from "../lib/test-database";
 
 export async function ensureDatabase(url: string) {
   const target = new URL(url);
@@ -31,8 +32,7 @@ export function migrate(url: string) {
 }
 
 async function main() {
-  const url = process.argv[2] ?? process.env.DATABASE_URL_TEST;
-  if (!url) throw new Error("DATABASE_URL_TEST is not set");
+  const url = testDatabaseUrl(process.argv[2] ?? process.env.DATABASE_URL_TEST, "test");
   await ensureDatabase(url);
   migrate(url);
 }

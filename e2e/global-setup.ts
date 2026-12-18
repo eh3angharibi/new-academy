@@ -9,6 +9,6 @@ export default async function globalSetup() {
   migrate(url);
   execSync("npx tsx scripts/seed.ts --reset", {
     stdio: "inherit",
-    env: { ...process.env, DATABASE_URL: url, SEED_PROFILE: "e2e" },
+    env: { ...process.env, NODE_ENV: "test", DATABASE_URL: url, SEED_PROFILE: "e2e" },
   });
 }

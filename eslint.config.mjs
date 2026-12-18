@@ -22,6 +22,11 @@ const eslintConfig = defineConfig([
     files: ["components/ui/icons.tsx"],
     rules: { "no-restricted-imports": "off" },
   },
+  {
+    // This standalone CommonJS helper resolves an optional, externally installed docx module.
+    files: ["scripts/guide/build-docx.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

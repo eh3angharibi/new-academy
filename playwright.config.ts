@@ -1,16 +1,15 @@
 import "dotenv/config";
 import { defineConfig, devices } from "@playwright/test";
+import { testDatabaseUrl } from "./lib/test-database";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
-const baseURL = `http://localhost:${PORT}`;
+const baseURL = `http://127.0.0.1:${PORT}`;
 
 /** E2E uses its own database: DATABASE_URL_TEST with the name suffixed by `_e2e`. */
 export function e2eDatabaseUrl(): string {
-  const base = process.env.DATABASE_URL_E2E ?? process.env.DATABASE_URL_TEST;
-  if (!base) throw new Error("DATABASE_URL_TEST (or DATABASE_URL_E2E) must be set for E2E");
-  if (process.env.DATABASE_URL_E2E) return base;
-  const u = new URL(base);
-  u.pathname = `${u.pathname.replace(/_test$/, "")}_e2e`;
+  if (process.env.DATABASE_URL_E2E) return testDatabaseUrl(process.env.DATABASE_URL_E2E, "e2e");
+  const u = new URL(testDatabaseUrl(process.env.DATABASE_URL_TEST, "test"));
+  u.pathname = u.pathname.replace(/_test$/, "_e2e");
   return u.toString();
 }
 
@@ -37,7 +36,7 @@ export default defineConfig({
    * `next dev` can keep running meanwhile (D-719).
    */
   webServer: {
-    command: `npx next build && npx next start -p ${PORT}`,
+    command: `npx next build && npx next start -H 127.0.0.1 -p ${PORT}`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 600_000,
@@ -46,6 +45,7 @@ export default defineConfig({
       // `.env` (loaded by dotenv above) says development; a build with that NODE_ENV breaks prerendering.
       NODE_ENV: "production",
       DATABASE_URL: e2eDatabaseUrl(),
+      DATABASE_URL_E2E: e2eDatabaseUrl(),
       SMS_DRIVER: "console",
       UPLOAD_DIR: "./storage/e2e-uploads",
       NEXT_PUBLIC_SITE_URL: baseURL,
