@@ -47,6 +47,8 @@ export default defineConfig({
       DATABASE_URL: e2eDatabaseUrl(),
       DATABASE_URL_E2E: e2eDatabaseUrl(),
       SMS_DRIVER: "console",
+      SMS_LOGIN_DRIVER: "",
+      SMSIR_API_KEY: "",
       UPLOAD_DIR: "./storage/e2e-uploads",
       NEXT_PUBLIC_SITE_URL: baseURL,
     },

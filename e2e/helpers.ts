@@ -62,7 +62,7 @@ export async function plantOtpCode(mobile: string, code: string) {
       .poll(async () => {
         const res = await db.query(
           `UPDATE otps SET code_hash = $1
-            WHERE id = (SELECT id FROM otps WHERE phone = $2 ORDER BY created_at DESC LIMIT 1)`,
+            WHERE id = (SELECT id FROM otps WHERE phone = $2 AND code_hash <> '' ORDER BY created_at DESC LIMIT 1)`,
           [hashOtpCode(code), mobile],
         );
         return res.rowCount;

@@ -75,6 +75,7 @@ export {
   Wallet as FinanceIcon,
   FileSignature as ContractIcon,
   MessageSquare as MessageIcon,
+  MessageSquareText as SmsIcon,
   Star as StarIcon,
   Copy as CopyIcon,
   KeyRound as LicenseIcon,

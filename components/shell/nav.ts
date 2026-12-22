@@ -23,6 +23,7 @@ import {
   SettingsIcon,
   ShareIcon,
   ShieldIcon,
+  SmsIcon,
   StarIcon,
   TagsIcon,
   TalentIcon,
@@ -78,6 +79,7 @@ export const NAV: Record<Panel, NavSection[]> = {
           ],
         },
         { href: "/admin/audit-log", label: "گزارش تغییرات", icon: HistoryIcon, superOnly: true },
+        { href: "/admin/sms-settings", label: "تنظیمات پیامک", icon: SmsIcon, superOnly: true },
         {
           href: "/admin/center-inbox",
           label: "صندوق پیام رئیس مرکز",

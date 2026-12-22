@@ -8,6 +8,8 @@ import { testDatabaseUrl } from "../../lib/test-database";
 process.env.DATABASE_URL = testDatabaseUrl(process.env.DATABASE_URL_TEST, "test");
 Object.assign(process.env, { NODE_ENV: "test" });
 process.env.SMS_DRIVER = "console";
+process.env.SMS_LOGIN_DRIVER = "";
+process.env.SMSIR_API_KEY = "";
 // Uploaded files of tests never land in the developer's storage folder.
 process.env.UPLOAD_DIR = path.join(os.tmpdir(), "new-academy-test-uploads");
 

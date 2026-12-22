@@ -3,6 +3,7 @@ import { AppError } from "../errors";
 import { logger } from "../logger";
 import { testDatabaseUrl } from "../test-database";
 import { createMelipayamakSender } from "./melipayamak";
+import { createSmsIrSender } from "./smsir";
 
 /** Sends a templated (pattern) SMS. `args` fill the pattern placeholders in order. */
 export interface SmsSender {
@@ -19,10 +20,14 @@ export class ConsoleSmsSender implements SmsSender {
   }
 }
 
-const globalForSms = globalThis as unknown as { smsSender?: SmsSender };
+const globalForSms = globalThis as unknown as { consoleSender?: SmsSender };
 
 export function getSmsSender(): SmsSender {
-  if (process.env.NODE_ENV === "production" && process.env.SMS_DRIVER !== "melipayamak") {
+  const driver = process.env.SMS_DRIVER ?? "console";
+  if (driver === "smsir") return createSmsIrSender();
+  if (driver === "melipayamak") return createMelipayamakSender();
+  if (driver !== "console") throw new AppError(503, "سرویس ارسال پیامک در دسترس نیست");
+  if (process.env.NODE_ENV === "production") {
     // Playwright runs a production build on its dedicated database with simulated delivery.
     const target = process.env.DATABASE_URL_E2E;
     if (process.env.SMS_DRIVER !== "console" || !target || target !== process.env.DATABASE_URL) {
@@ -30,14 +35,10 @@ export function getSmsSender(): SmsSender {
     }
     testDatabaseUrl(target, "e2e");
   }
-  if (!globalForSms.smsSender) {
-    globalForSms.smsSender =
-      process.env.SMS_DRIVER === "melipayamak" ? createMelipayamakSender() : new ConsoleSmsSender();
-  }
-  return globalForSms.smsSender;
+  return (globalForSms.consoleSender ??= new ConsoleSmsSender());
 }
 
-/** Test hook: replace the sender. */
+/** Test hook: replace only the simulated sender. */
 export function setSmsSender(sender: SmsSender) {
-  globalForSms.smsSender = sender;
+  globalForSms.consoleSender = sender;
 }
